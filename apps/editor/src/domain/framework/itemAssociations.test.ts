@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hasItemAssociation, isNonCaseTargetType, itemAssociationsOf, newItemAssociation } from './itemAssociations'
+import { associationCountsByItem, hasItemAssociation, isNonCaseTargetType, itemAssociationsOf, newItemAssociation } from './itemAssociations'
 import type { Association, Framework, Item } from '@/domain/framework/model/types'
 import type { AssociationId, FrameworkId, ItemId } from '@/domain/shared/types'
 
@@ -56,6 +56,21 @@ describe('itemAssociationsOf', () => {
 
     const { outgoing } = itemAssociationsOf(fw, 'item-1', (id) => id === 'new-item' || fw.items.has(id as ItemId))
     expect(outgoing.map((a) => a.otherKind)).toEqual(['self'])
+  })
+})
+
+describe('associationCountsByItem', () => {
+  it('counts each association at both ends that are items of the framework', () => {
+    const fw = framework([
+      assoc('self', 'item-1', 'item-2', 'precedes'),
+      assoc('other', 'item-1', 'other-item', 'exactMatchOf'),
+      assoc('non-case', 'item-3', 'LO-3.1', 'isRelatedTo', { destinationTargetType: 'ext:outcomes' }),
+      assoc('child', 'item-2', 'item-1', 'isChildOf'),
+      assoc('root', 'item-1', 'doc-1', 'isChildOf'),
+      assoc('to-doc', 'item-3', 'doc-1', 'exactMatchOf'),
+    ])
+
+    expect(Object.fromEntries(associationCountsByItem(fw))).toEqual({ 'item-1': 2, 'item-2': 1, 'item-3': 1 })
   })
 })
 

@@ -38,8 +38,13 @@ function makeFramework(alignmentStorage?: 'inline' | 'alignmentFramework'): Fram
 
 /** Shows the inline alignment edits, so a test can see what a save would store in the framework. */
 function InlineEdits() {
-  const { inlineAlignmentEdits } = useEditor()
-  return <output data-testid="inline-added">{inlineAlignmentEdits.added.map((a) => `${a.fromItemId}>${a.toItemId}`).join(',')}</output>
+  const { inlineAlignmentEdits, selectedNodeId } = useEditor()
+  return (
+    <>
+      <output data-testid="inline-added">{inlineAlignmentEdits.added.map((a) => `${a.fromItemId}>${a.toItemId}`).join(',')}</output>
+      <output data-testid="selected">{selectedNodeId ?? ''}</output>
+    </>
+  )
 }
 
 function renderView(framework: Framework, onSaveAlignments = vi.fn()) {
@@ -66,6 +71,15 @@ describe('TreePanelView — self alignments', () => {
 
     await waitFor(() => expect(selfTarget()).toBeInTheDocument())
     expect(selfTarget()).toHaveTextContent('1')
+  })
+
+  it('marks items that have associations and opens one from its marker', async () => {
+    renderView(makeFramework())
+
+    const markers = await screen.findAllByRole('button', { name: '1 association' })
+    expect(markers).toHaveLength(2)
+    fireEvent.click(markers[0])
+    expect(screen.getByTestId('selected')).toHaveTextContent('item-1')
   })
 
   it('stores an association dropped onto the framework itself inline', async () => {

@@ -89,6 +89,29 @@ export function itemAssociationsOf(
   return { outgoing, incoming }
 }
 
+/**
+ * How many non-hierarchical associations each of the framework's items takes
+ * part in, at either end: the ones it starts and the ones from its other items
+ * that point at it. Links to its own CFDocument don't count.
+ */
+export function associationCountsByItem(
+  framework: Framework,
+  isOwnItem: IsOwnItem = (id) => framework.items.has(id as ItemId),
+): Map<string, number> {
+  const frameworkId = String(framework.id)
+  const counts = new Map<string, number>()
+  const add = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1)
+  for (const a of framework.associations.values()) {
+    if (HIERARCHICAL_TYPES.has(a.associationType)) continue
+    const fromItemId = String(a.fromItemId)
+    const toItemId = String(a.toItemId)
+    if (fromItemId === toItemId || toItemId === frameworkId) continue
+    if (isOwnItem(fromItemId)) add(fromItemId)
+    if (isOwnItem(toItemId)) add(toItemId)
+  }
+  return counts
+}
+
 /** True if the item already has this association to this destination. */
 export function hasItemAssociation(
   framework: Framework,

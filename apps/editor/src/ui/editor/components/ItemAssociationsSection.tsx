@@ -274,7 +274,7 @@ export default function ItemAssociationsSection({
                       <span className="w-[118px] shrink-0 truncate text-xs text-slate-600">{typeLabel(a.associationType)}</span>
                     )}
                     <span className="min-w-0 flex-1 truncate" title={d.text}>
-                      {d.code ? <span className="mr-1 font-mono text-xs text-slate-500">{d.code}</span> : null}
+                      {d.code ? <><span className="font-mono text-xs text-slate-500">{d.code}</span>{' '}</> : null}
                       {d.text}
                     </span>
                     <span className={`max-w-[110px] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-medium ${KIND_CLS[a.otherKind]}`} title={d.chip}>
@@ -317,7 +317,7 @@ export default function ItemAssociationsSection({
                       title={`Open ${d.text}`}
                     >
                       <span className="text-slate-500">from </span>
-                      {d.code ? <span className="mr-1 font-mono text-xs text-slate-500">{d.code}</span> : null}
+                      {d.code ? <><span className="font-mono text-xs text-slate-500">{d.code}</span>{' '}</> : null}
                       {d.text}
                     </button>
                   </li>
@@ -394,7 +394,7 @@ export default function ItemAssociationsSection({
                           onClick={() => { setPickedId(o.identifier); setError(null) }}
                           title={o.statement}
                         >
-                          {o.code ? <span className="mr-1 font-mono text-xs text-slate-500">{o.code}</span> : null}
+                          {o.code ? <><span className="font-mono text-xs text-slate-500">{o.code}</span>{' '}</> : null}
                           {o.statement}
                         </button>
                       </li>

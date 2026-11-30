@@ -7,6 +7,7 @@ import type { HomeFramework } from '@/ui/home/frameworkStore'
 import type { Association, AssociationType, Framework } from '@/domain/framework/model/types'
 import type { AssociationId, ItemId } from '@/domain/shared/types'
 import { applyInlineAlignmentEdits } from '@/domain/framework/inlineAlignmentEdits'
+import { associationCountsByItem } from '@/domain/framework/itemAssociations'
 import { buildAlignmentFrameworkPackage } from '@/domain/framework/alignmentFrameworks'
 import {
   externalAlignmentsOf,
@@ -490,6 +491,18 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
     }
     return counts
   }, [shownAssociations, expandedTargetId])
+
+  // How many associations each item of this framework takes part in, whatever they point to: those
+  // stored in it (as they'll be saved) and those in its alignment frameworks. Shown on the item in the tree.
+  const relationCounts = useMemo(() => {
+    const counts = editedFramework ? associationCountsByItem(editedFramework, isOwnItem) : new Map<string, number>()
+    const add = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (const a of pendingAssociations) {
+      add(a.fromItemId)
+      if (a.toFrameworkId === activeFrameworkId && a.toItemId !== a.fromItemId) add(a.toItemId)
+    }
+    return counts
+  }, [editedFramework, isOwnItem, pendingAssociations, activeFrameworkId])
 
   // ── SVG line calculation ──
 
@@ -1136,6 +1149,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
                 isDraggable={Boolean(expandedTargetFramework) || expandedRemoteTarget !== null}
                 onDragStart={handleLeftDragStart}
                 associationCounts={leftAssociationCounts}
+                relationCounts={relationCounts}
                 onBadgeClick={handleLeftBadgeClick}
                 belowHeaderSlot={(
                   <button
