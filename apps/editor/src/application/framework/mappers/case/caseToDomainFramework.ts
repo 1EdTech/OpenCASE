@@ -25,9 +25,9 @@ function mapAssociationType(rawType?: string): AssociationType {
     'ispeerof': 'isPeerOf',
     'exactmatchof': 'exactMatchOf',
     'replacedby': 'replacedBy',
-    'haspart': 'hasPart',
     'exemplar': 'exemplar',
-    'hasskillevel': 'hasSkillLevel',
+    'hasskilllevel': 'hasSkillLevel',
+    'istranslationof': 'isTranslationOf',
   }
   
   return knownTypes[t] ?? (rawType as AssociationType) ?? 'isRelatedTo'
