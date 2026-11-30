@@ -85,7 +85,8 @@ export default function ItemAssociationsSection({
     selectNode,
   } = useEditor()
 
-  // Associations to frameworks on this server can live in alignment frameworks instead; those are edited in the Tree View.
+  // With alignment frameworks, associations to items on this server (this framework's included) are
+  // kept there and authored in the Tree View; only non-CASE targets are added here, and always inline.
   const storesInline = (cfDocument?.alignmentStorage ?? 'inline') === 'inline'
   const cfItemsById = useMemo(() => new Map(cfItems.map((i) => [i.identifier, i])), [cfItems])
   const editedFramework = useMemo(
@@ -117,7 +118,11 @@ export default function ItemAssociationsSection({
   }
 
   // ── Add form ──
-  const [scope, setScope] = useState<Scope>('self')
+  const [chosenScope, setScope] = useState<Scope>('self')
+  const scopes: Array<[Scope, string]> = storesInline
+    ? [['self', 'This framework'], ['otherFramework', 'Another framework'], ['nonCase', 'Non-CASE target']]
+    : [['nonCase', 'Non-CASE target']]
+  const scope: Scope = scopes.some(([value]) => value === chosenScope) ? chosenScope : scopes[0][0]
   const [associationType, setAssociationType] = useState('isRelatedTo')
   const [query, setQuery] = useState('')
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -291,8 +296,8 @@ export default function ItemAssociationsSection({
               })}
             </ul>
           )}
-          {!storesInline && outgoing.some((a) => a.otherKind === 'otherFramework') ? (
-            <p className="mt-1 text-xs text-slate-500">This framework keeps associations to other frameworks in alignment frameworks. Edit those in the Tree View.</p>
+          {!storesInline ? (
+            <p className="mt-1 text-xs text-slate-500">This framework keeps its associations to items on this server in alignment frameworks. Those are shown and added in the Tree View.</p>
           ) : null}
         </div>
 
@@ -326,11 +331,7 @@ export default function ItemAssociationsSection({
           <div className="rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
             <div className="mb-2 text-xs font-medium text-slate-500">Add association</div>
             <div className="mb-2 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-0.5 text-xs" role="tablist" aria-label="Destination">
-              {([
-                ['self', 'This framework'],
-                ...(storesInline ? [['otherFramework', 'Another framework']] : []),
-                ['nonCase', 'Non-CASE target'],
-              ] as Array<[Scope, string]>).map(([value, label]) => (
+              {scopes.map(([value, label]) => (
                 <button
                   key={value}
                   type="button"

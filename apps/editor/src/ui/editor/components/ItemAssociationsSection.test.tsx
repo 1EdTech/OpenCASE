@@ -19,7 +19,7 @@ const assoc = (id: string, from: string, to: string, associationType: Associatio
   associationType,
 })
 
-function makeFramework(): Framework {
+function makeFramework(alignmentStorage?: 'inline' | 'alignmentFramework'): Framework {
   const items = [
     item('item-1', 'S1.1', 'Describe states of matter'),
     item('item-2', 'S1.2', 'Explain changes of state'),
@@ -27,7 +27,7 @@ function makeFramework(): Framework {
   ]
   return {
     id: 'doc-1' as FrameworkId,
-    metadata: { title: 'Example Science Framework' },
+    metadata: { title: 'Example Science Framework', alignmentStorage },
     items: new Map(items.map((i) => [i.id, i])),
     associations: new Map([
       assoc('root-1', 'item-1', 'doc-1', 'isChildOf'),
@@ -40,8 +40,8 @@ function makeFramework(): Framework {
   }
 }
 
-function renderSection(readOnly = false) {
-  const framework = makeFramework()
+function renderSection(readOnly = false, alignmentStorage?: 'inline' | 'alignmentFramework') {
+  const framework = makeFramework(alignmentStorage)
   return render(
     <EditorProvider initialGraph={toEditorGraph({ framework })} graphKey="doc-1">
       <ItemAssociationsSection itemId="item-1" loadedFramework={framework} readOnly={readOnly} />
@@ -108,6 +108,16 @@ describe('ItemAssociationsSection', () => {
 
     expect(screen.queryByRole('list', { name: 'Outgoing associations' })).not.toBeInTheDocument()
     expect(screen.getByText('No associations from this item yet.')).toBeInTheDocument()
+  })
+
+  it('with alignment frameworks, adds only non-CASE targets and keeps self alignments editable', () => {
+    renderSection(false, 'alignmentFramework')
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Non-CASE target'])
+    expect(screen.getByLabelText('Identifier')).toBeInTheDocument()
+    expect(screen.getByText(/Those are shown and added in the Tree View/)).toBeInTheDocument()
+    const row = within(outgoing()).getByText('Explain changes of state').closest('li')!
+    expect(within(row).getByRole('button', { name: 'Remove association' })).toBeInTheDocument()
   })
 
   it('only shows associations for a read-only framework', () => {

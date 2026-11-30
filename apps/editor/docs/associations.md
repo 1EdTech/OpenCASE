@@ -165,9 +165,11 @@ An item's properties panel has an **Associations** section (`ItemAssociationsSec
 
 - **Outgoing:** the item's non-hierarchical associations, to an item of this framework, an item of another framework, or a non-CASE target (`targetType: "ext:…"`). The author can change their type or remove them. Associations to other frameworks are read-only while the setting is `alignmentFramework`, as in the Tree View.
 - **Incoming:** associations from other items of this framework to this one, read-only. They're edited on the item they start from, which is one click away.
-- **Add association:** a type from the CASE 1.1 vocabulary (without `isChildOf`/`isPartOf`) and a destination in this framework, in another framework (only with the setting `inline`), or a non-CASE target with an identifier, URI, optional title and a `targetType` that follows the CASE 1.1 pattern `ext:<name>`. An association that the item already has is refused.
+- **Add association:** a type from the CASE 1.1 vocabulary (without `isChildOf`/`isPartOf`) and a destination in this framework, in another framework, or a non-CASE target with an identifier, URI, optional title and a `targetType` that follows the CASE 1.1 pattern `ext:<name>`. An association that the item already has is refused.
 
 Everything is stored inline through the same `InlineAlignmentEdits` as the Tree View, so it's saved with the framework, as CASE 1.1 stores an association in the document of its origin. The section is read-only for a read-only framework.
+
+With the setting `alignmentFramework`, the section only shows what's stored in the framework itself, and the form only offers a non-CASE target (those are always inline). Associations to items on this server, this framework's own included, are added in the Tree View, which puts them in the alignment frameworks.
 
 ---
 
