@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { associationCountsByItem, hasItemAssociation, isNonCaseTargetType, itemAssociationsOf, newItemAssociation } from './itemAssociations'
+import {
+  associationCountsByItem,
+  hasItemAssociation,
+  isNonCaseTargetType,
+  itemAssociationsOf,
+  itemAssociationTypesFor,
+  newItemAssociation,
+  supportsNonCaseTargets,
+} from './itemAssociations'
 import type { Association, Framework, Item } from '@/domain/framework/model/types'
 import type { AssociationId, FrameworkId, ItemId } from '@/domain/shared/types'
 
@@ -118,6 +126,18 @@ describe('newItemAssociation', () => {
     })
 
     expect(a.metadata).toEqual({ originUri: 'urn:case:item:item-1', destinationUri: 'urn:case:item:item-2' })
+  })
+})
+
+describe('CASE version', () => {
+  it('offers isTranslationOf and non-CASE targets only from CASE 1.1', () => {
+    const values = (v: string) => itemAssociationTypesFor(v).map((t) => t.value)
+
+    expect(values('1.0')).toEqual(['isRelatedTo', 'exactMatchOf', 'isPeerOf', 'precedes', 'replacedBy', 'exemplar', 'hasSkillLevel'])
+    expect(values('1.1')).toContain('isTranslationOf')
+    expect(values('unknown')).toContain('isTranslationOf')
+    expect(supportsNonCaseTargets('1.0')).toBe(false)
+    expect(supportsNonCaseTargets('1.1')).toBe(true)
   })
 })
 

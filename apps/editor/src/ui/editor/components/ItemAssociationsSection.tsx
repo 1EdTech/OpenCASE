@@ -8,6 +8,8 @@ import { applyInlineAlignmentEdits } from '@/domain/framework/inlineAlignmentEdi
 import {
   ITEM_ASSOCIATION_TYPES,
   hasItemAssociation,
+  itemAssociationTypesFor,
+  supportsNonCaseTargets,
   isNonCaseTargetType,
   itemAssociationsOf,
   newItemAssociation,
@@ -77,6 +79,7 @@ export default function ItemAssociationsSection({
   const {
     cfItems,
     cfDocument,
+    caseVersion,
     frameworkNodeId,
     inlineAlignmentEdits,
     addInlineAlignment,
@@ -119,10 +122,13 @@ export default function ItemAssociationsSection({
 
   // ── Add form ──
   const [chosenScope, setScope] = useState<Scope>('self')
-  const scopes: Array<[Scope, string]> = storesInline
-    ? [['self', 'This framework'], ['otherFramework', 'Another framework'], ['nonCase', 'Non-CASE target']]
-    : [['nonCase', 'Non-CASE target']]
-  const scope: Scope = scopes.some(([value]) => value === chosenScope) ? chosenScope : scopes[0][0]
+  // A CASE 1.0 framework keeps to the 1.0 vocabulary: no isTranslationOf, and no non-CASE targets (targetType is 1.1).
+  const associationTypes = itemAssociationTypesFor(caseVersion)
+  const scopes: Array<[Scope, string]> = [
+    ...(storesInline ? [['self', 'This framework'], ['otherFramework', 'Another framework']] as Array<[Scope, string]> : []),
+    ...(supportsNonCaseTargets(caseVersion) ? [['nonCase', 'Non-CASE target']] as Array<[Scope, string]> : []),
+  ]
+  const scope: Scope = scopes.some(([value]) => value === chosenScope) ? chosenScope : (scopes[0]?.[0] ?? 'self')
   const [associationType, setAssociationType] = useState('isRelatedTo')
   const [query, setQuery] = useState('')
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -237,8 +243,8 @@ export default function ItemAssociationsSection({
 
   const typeOptions = (current: string) => (
     <>
-      {ITEM_ASSOCIATION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-      {!ITEM_ASSOCIATION_TYPES.some((t) => t.value === current) && <option value={current}>{current}</option>}
+      {associationTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+      {!associationTypes.some((t) => t.value === current) && <option value={current}>{typeLabel(current)}</option>}
     </>
   )
 
@@ -327,7 +333,7 @@ export default function ItemAssociationsSection({
           </div>
         ) : null}
 
-        {!readOnly && editedFramework ? (
+        {!readOnly && editedFramework && scopes.length > 0 ? (
           <div className="rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
             <div className="mb-2 text-xs font-medium text-slate-500">Add association</div>
             <div className="mb-2 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-0.5 text-xs" role="tablist" aria-label="Destination">

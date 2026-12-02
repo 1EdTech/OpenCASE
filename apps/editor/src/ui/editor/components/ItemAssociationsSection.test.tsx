@@ -40,10 +40,10 @@ function makeFramework(alignmentStorage?: 'inline' | 'alignmentFramework'): Fram
   }
 }
 
-function renderSection(readOnly = false, alignmentStorage?: 'inline' | 'alignmentFramework') {
+function renderSection(readOnly = false, alignmentStorage?: 'inline' | 'alignmentFramework', caseVersion: '1.0' | '1.1' = '1.1') {
   const framework = makeFramework(alignmentStorage)
   return render(
-    <EditorProvider initialGraph={toEditorGraph({ framework })} graphKey="doc-1">
+    <EditorProvider initialGraph={toEditorGraph({ framework })} graphKey="doc-1" caseVersion={caseVersion}>
       <ItemAssociationsSection itemId="item-1" loadedFramework={framework} readOnly={readOnly} />
     </EditorProvider>,
   )
@@ -118,6 +118,15 @@ describe('ItemAssociationsSection', () => {
     expect(screen.getByText(/Those are shown and added in the Tree View/)).toBeInTheDocument()
     const row = within(outgoing()).getByText('Explain changes of state').closest('li')!
     expect(within(row).getByRole('button', { name: 'Remove association' })).toBeInTheDocument()
+  })
+
+  it('keeps a CASE 1.0 framework to the 1.0 vocabulary', () => {
+    renderSection(false, undefined, '1.0')
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['This framework', 'Another framework'])
+    const types = within(screen.getByLabelText('Association type for the new association')).getAllByRole('option').map((o) => o.textContent)
+    expect(types).toContain('Replaced By')
+    expect(types).not.toContain('Is Translation Of')
   })
 
   it('only shows associations for a read-only framework', () => {

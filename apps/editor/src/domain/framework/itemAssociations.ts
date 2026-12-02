@@ -5,8 +5,9 @@ import type { IsOwnItem } from '@/domain/framework/externalAlignments'
 const HIERARCHICAL_TYPES = new Set(['isChildOf', 'isPartOf'])
 
 /**
- * Association types an author can pick for a relation from an item. The CASE 1.1
+ * Association types an author can pick for a relation from an item. The CASE
  * vocabulary without the hierarchical types, which the tree itself expresses.
+ * CASE 1.0 and 1.1 share these names; 1.1 adds `isTranslationOf`.
  */
 export const ITEM_ASSOCIATION_TYPES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'isRelatedTo', label: 'Is Related To' },
@@ -18,6 +19,19 @@ export const ITEM_ASSOCIATION_TYPES: ReadonlyArray<{ value: string; label: strin
   { value: 'hasSkillLevel', label: 'Has Skill Level' },
   { value: 'isTranslationOf', label: 'Is Translation Of' },
 ]
+
+/** `isTranslationOf` was added in CASE 1.1; a CASE 1.0 framework can't use it. */
+const CASE_1P1_ONLY_TYPES = new Set(['isTranslationOf'])
+
+/** The association types an author can pick in a framework of the given CASE version. */
+export function itemAssociationTypesFor(caseVersion: string | undefined): ReadonlyArray<{ value: string; label: string }> {
+  return caseVersion === '1.0' ? ITEM_ASSOCIATION_TYPES.filter((t) => !CASE_1P1_ONLY_TYPES.has(t.value)) : ITEM_ASSOCIATION_TYPES
+}
+
+/** Non-CASE targets need `targetType`, a CASE 1.1 field. */
+export function supportsNonCaseTargets(caseVersion: string | undefined): boolean {
+  return caseVersion !== '1.0'
+}
 
 /** CASE 1.1 `targetType` of a non-CASE node: `ext:` followed by a name. */
 const NON_CASE_TARGET_TYPE = /^ext:[A-Za-z0-9._|-]+$/

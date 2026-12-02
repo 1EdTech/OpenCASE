@@ -169,6 +169,8 @@ An item's properties panel has an **Associations** section (`ItemAssociationsSec
 
 Everything is stored inline through the same `InlineAlignmentEdits` as the Tree View, so it's saved with the framework, as CASE 1.1 stores an association in the document of its origin. The section is read-only for a read-only framework.
 
+In a CASE 1.0 framework the form leaves out what only CASE 1.1 has: the type `isTranslationOf` and non-CASE targets (`targetType`). The other type names, `replacedBy` included, are the same in both versions.
+
 With the setting `alignmentFramework`, the section only shows what's stored in the framework itself, and the form only offers a non-CASE target (those are always inline). Associations to items on this server, this framework's own included, are added in the Tree View, which puts them in the alignment frameworks.
 
 ---
