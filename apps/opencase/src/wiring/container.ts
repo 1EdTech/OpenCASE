@@ -347,6 +347,10 @@ export async function buildContainer(): Promise<Container> {
       await keycloakAdmin.ensureRealmExists()
       await keycloakAdmin.ensureMemberRoleProvisionedAttribute()
       await keycloakTenantProvisioner.bootstrapSystemAdmin()
+      const tenantClient = await keycloakAdmin.findClientByClientIdPublic(
+        OidcJwtVerifier.computeTenantClientId(config.oidcClientIdPrefix, config.defaultTenantId)
+      )
+      if (tenantClient) await keycloakAdmin.normalizeMemberRoleMappings(tenantClient.id)
       await keycloakAdmin.setRealmSslRequired(config.keycloakRealm, config.keycloakRealmSslRequired)
       await keycloakAdmin.setRealmSslRequired(config.keycloakAdminRealm, config.keycloakRealmSslRequired)
       keycloakReady = true

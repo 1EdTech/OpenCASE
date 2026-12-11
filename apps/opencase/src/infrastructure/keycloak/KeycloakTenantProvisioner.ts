@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { KeycloakAdminClient } from './KeycloakAdminClient'
 import { logger } from '../logging/Logger'
 import { OidcJwtVerifier } from '../auth/OidcJwtVerifier'
+import { keycloakRolesForMemberRole } from '../../domain/user/memberRoles'
 
 export interface KeycloakTenantProvisionerConfig {
   realm: string
@@ -42,11 +43,8 @@ export class KeycloakTenantProvisioner {
 
     const { id: userId } = await this.admin.ensureUser({ username: email, email, enabled: true })
     await this.admin.setUserPassword(userId, password, false)
-    await this.admin.assignClientRoles(userId, clientUuid, roles)
-    // Tenant-admin membership so system-admin can use Members / API Keys on the system tenant
-    await this.admin.setMemberRole(userId, clientUuid, [
-      'case.read', 'case.write', 'case.owner', 'admin'
-    ])
+    // Re-applied on every startup, so this account always keeps System Admin.
+    await this.admin.setMemberRole(userId, clientUuid, keycloakRolesForMemberRole('system-admin'))
 
     logger.info({ clientId, email }, 'Bootstrapped system admin user in Keycloak')
   }
@@ -61,8 +59,7 @@ export class KeycloakTenantProvisioner {
     const { id: userId } = await this.admin.ensureUser({ username: adminEmail, email: adminEmail, enabled: true })
     const adminPassword = randomBytes(18).toString('base64url')
     await this.admin.setUserPassword(userId, adminPassword, true)
-    // Assign admin membership (human-readable label + case.* scopes)
-    await this.admin.setMemberRole(userId, clientUuid, [...roles, 'admin'])
+    await this.admin.setMemberRole(userId, clientUuid, keycloakRolesForMemberRole('admin'))
 
     logger.info({ tenantId, clientId, adminEmail }, 'Provisioned tenant client and admin user in Keycloak')
     return { adminEmail, adminPassword }

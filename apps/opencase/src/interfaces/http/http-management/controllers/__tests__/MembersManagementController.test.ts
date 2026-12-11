@@ -24,6 +24,8 @@ describe('MembersManagementController', () => {
       listUsers: jest.fn().mockResolvedValue([]),
       listUsersWithClientRoles: jest.fn().mockResolvedValue([]),
       getUserClientRoleMappings: jest.fn().mockResolvedValue([]),
+      getUserById: jest.fn().mockResolvedValue({ id: 'u-1', email: 'u1@x.org' }),
+      deleteUser: jest.fn().mockResolvedValue(true),
       isMemberRoleProvisioned: jest.fn().mockResolvedValue(false),
       markMemberRoleProvisioned: jest.fn().mockResolvedValue(undefined),
       setMemberRole: jest.fn().mockResolvedValue(undefined),
@@ -60,7 +62,7 @@ describe('MembersManagementController', () => {
             email: 'admin@x.org',
             username: 'admin@x.org',
             role: 'admin',
-            scopes: ['admin', 'case.owner', 'case.read', 'case.write']
+            scopes: ['case.read', 'case.write', 'case.owner']
           },
           { userId: 'u-new', email: 'new@x.org', username: 'new@x.org', role: null, scopes: [] }
         ]
@@ -68,15 +70,105 @@ describe('MembersManagementController', () => {
     })
   })
 
+  describe('update', () => {
+    it('removes every managed role when the role is null', async () => {
+      await controller.update(
+        makeRequest({ params: { tenantId: 'system', userId: 'u-1' }, body: { role: null } }),
+        mockResponse as Response,
+        jest.fn()
+      )
+
+      expect(admin.setMemberRole).toHaveBeenCalledWith('u-1', 'client-uuid', [])
+      expect(responseStatus).toHaveBeenCalledWith(200)
+      expect(responseJson).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1', role: null, scopes: [] }))
+    })
+
+    it('refuses to grant System Admin unless the caller is a System Admin', async () => {
+      await controller.update(
+        makeRequest({ params: { tenantId: 'system', userId: 'u-1' }, body: { role: 'system-admin' } }),
+        mockResponse as Response,
+        jest.fn()
+      )
+
+      expect(responseStatus).toHaveBeenCalledWith(403)
+      expect(admin.setMemberRole).not.toHaveBeenCalled()
+    })
+
+    it('refuses to change a System Admin unless the caller is a System Admin', async () => {
+      admin.getUserClientRoleMappings.mockResolvedValue([{ name: 'system-admin' }])
+
+      await controller.update(
+        makeRequest({ params: { tenantId: 'system', userId: 'u-1' }, body: { role: 'viewer' } }),
+        mockResponse as Response,
+        jest.fn()
+      )
+
+      expect(responseStatus).toHaveBeenCalledWith(403)
+      expect(admin.setMemberRole).not.toHaveBeenCalled()
+    })
+
+    it('lets a System Admin grant System Admin', async () => {
+      await controller.update(
+        makeRequest({
+          params: { tenantId: 'system', userId: 'u-1' },
+          body: { role: 'system-admin' },
+          user: { sub: 'user-1', azp: 'tenant-system', scope: 'case.admin' }
+        }),
+        mockResponse as Response,
+        jest.fn()
+      )
+
+      expect(admin.setMemberRole).toHaveBeenCalledWith('u-1', 'client-uuid', ['system-admin'])
+      expect(responseJson).toHaveBeenCalledWith(expect.objectContaining({
+        role: 'system-admin',
+        scopes: ['case.read', 'case.write', 'case.owner', 'case.admin']
+      }))
+    })
+
+    it('rejects an unknown role', async () => {
+      await controller.update(
+        makeRequest({ params: { tenantId: 'system', userId: 'u-1' }, body: { role: 'owner' } }),
+        mockResponse as Response,
+        jest.fn()
+      )
+
+      expect(responseStatus).toHaveBeenCalledWith(400)
+      expect(admin.setMemberRole).not.toHaveBeenCalled()
+    })
+  })
+
   describe('remove', () => {
-    it('removes managed roles and marks the user so ensure-self does not restore them', async () => {
-      admin.getUserClientRoleMappings.mockResolvedValue([{ name: 'author' }, { name: 'case.read' }, { name: 'other' }])
+    it('deletes the user from Keycloak', async () => {
+      await controller.remove(makeRequest({ params: { tenantId: 'system', userId: 'u-1' } }), mockResponse as Response, jest.fn())
+
+      expect(admin.deleteUser).toHaveBeenCalledWith('u-1')
+      expect(admin.removeClientRoles).not.toHaveBeenCalled()
+      expect(responseStatus).toHaveBeenCalledWith(200)
+      expect(responseJson).toHaveBeenCalledWith({ status: 'deleted', userId: 'u-1' })
+    })
+
+    it('refuses to delete a System Admin unless the caller is a System Admin', async () => {
+      admin.getUserClientRoleMappings.mockResolvedValue([{ name: 'system-admin' }])
 
       await controller.remove(makeRequest({ params: { tenantId: 'system', userId: 'u-1' } }), mockResponse as Response, jest.fn())
 
-      expect(admin.removeClientRoles).toHaveBeenCalledWith('u-1', 'client-uuid', ['author', 'case.read'])
-      expect(admin.markMemberRoleProvisioned).toHaveBeenCalledWith('u-1')
-      expect(responseStatus).toHaveBeenCalledWith(200)
+      expect(responseStatus).toHaveBeenCalledWith(403)
+      expect(admin.deleteUser).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 when the user does not exist', async () => {
+      admin.deleteUser.mockResolvedValue(false)
+
+      await controller.remove(makeRequest({ params: { tenantId: 'system', userId: 'u-gone' } }), mockResponse as Response, jest.fn())
+
+      expect(responseStatus).toHaveBeenCalledWith(404)
+    })
+
+    it('refuses to delete the signed-in user', async () => {
+      await controller.remove(makeRequest({ params: { tenantId: 'system', userId: 'user-1' } }), mockResponse as Response, jest.fn())
+
+      expect(responseStatus).toHaveBeenCalledWith(400)
+      expect(admin.deleteUser).not.toHaveBeenCalled()
     })
   })
 
@@ -84,7 +176,7 @@ describe('MembersManagementController', () => {
     it('assigns author to a user with no roles who was never provisioned, without an org_id claim', async () => {
       await controller.ensureSelf(makeRequest(), mockResponse as Response, jest.fn())
 
-      expect(admin.setMemberRole).toHaveBeenCalledWith('user-1', 'client-uuid', ['case.read', 'case.write', 'author'])
+      expect(admin.setMemberRole).toHaveBeenCalledWith('user-1', 'client-uuid', ['author'])
       expect(responseStatus).toHaveBeenCalledWith(200)
       expect(responseJson).toHaveBeenCalledWith(expect.objectContaining({ status: 'assigned', role: 'author' }))
     })

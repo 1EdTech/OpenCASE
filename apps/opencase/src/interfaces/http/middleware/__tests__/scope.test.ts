@@ -26,6 +26,10 @@ describe('expandScopes', () => {
     ])
   })
 
+  it('expands the system-admin role into every scope', () => {
+    expect(expandScopes(['system-admin'])).toEqual(new Set(['system-admin', 'case.admin', 'case.owner', 'case.write', 'case.read']))
+  })
+
   it('does not expand case.admin into tenant scopes', () => {
     expect([...expandScopes(['case.admin'])]).toEqual(['case.admin'])
   })

@@ -17,11 +17,16 @@ const ROLE_OPTIONS: { value: TenantMemberRole; label: string; hint: string }[] =
   { value: 'viewer', label: 'Viewer', hint: 'Read frameworks' },
   { value: 'author', label: 'Author', hint: 'Create and edit frameworks' },
   { value: 'admin', label: 'Admin', hint: 'Manage members, API keys, and CGE credentials' },
+  { value: 'system-admin', label: 'System Admin', hint: 'Everything an Admin can do, plus system administration' },
 ]
 
 function roleLabel (role: TenantMemberRole | null): string {
   if (!role) return 'No role'
   return ROLE_OPTIONS.find((o) => o.value === role)?.label ?? role
+}
+
+function memberName (member: TenantMember): string {
+  return member.email ?? member.username ?? member.userId
 }
 
 function CopyButton({ text }: Readonly<{ text: string }>) {
@@ -53,6 +58,7 @@ export default function MembersDialog({
   api,
   tenantId,
   currentUserId,
+  canManageSystemAdmins = false,
 }: Readonly<{
   open: boolean
   onClose: () => void
@@ -60,10 +66,13 @@ export default function MembersDialog({
   tenantId: string
   /** Keycloak user id (JWT sub) — used to avoid removing yourself accidentally without confirm. */
   currentUserId?: string | null
+  /** Only a System Admin can grant System Admin, or change or delete a System Admin. */
+  canManageSystemAdmins?: boolean
 }>) {
   const [members, setMembers] = useState<TenantMember[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
 
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<TenantMemberRole>('author')
@@ -96,12 +105,15 @@ export default function MembersDialog({
     if (!trimmed) return
     setCreating(true)
     setError(null)
+    setSuccess(null)
     try {
       const result = await api.createMember({ tenantId, email: trimmed, role })
       setEmail('')
       setRole('author')
       if (result.temporaryPassword) {
         setCreatedCreds({ email: result.email ?? trimmed, temporaryPassword: result.temporaryPassword })
+      } else {
+        setSuccess(`${result.email ?? trimmed} is now ${roleLabel(role)}.`)
       }
       void loadMembers()
     } catch (e: unknown) {
@@ -111,12 +123,16 @@ export default function MembersDialog({
     }
   }, [api, tenantId, email, role, loadMembers])
 
-  const handleRoleChange = useCallback(async (member: TenantMember, nextRole: TenantMemberRole) => {
+  const handleRoleChange = useCallback(async (member: TenantMember, nextRole: TenantMemberRole | null) => {
     if (member.role === nextRole) return
     setUpdatingUserId(member.userId)
     setError(null)
+    setSuccess(null)
     try {
       await api.updateMember({ tenantId, userId: member.userId, role: nextRole })
+      setSuccess(nextRole
+        ? `${memberName(member)} is now ${roleLabel(nextRole)}.`
+        : `${memberName(member)} no longer has a role.`)
       void loadMembers()
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
@@ -129,8 +145,10 @@ export default function MembersDialog({
     if (!deleteTarget) return
     setDeleting(true)
     setError(null)
+    setSuccess(null)
     try {
       await api.deleteMember({ tenantId, userId: deleteTarget.userId })
+      setSuccess(`${memberName(deleteTarget)} was deleted.`)
       setDeleteTarget(null)
       void loadMembers()
     } catch (e: unknown) {
@@ -146,6 +164,7 @@ export default function MembersDialog({
     setEmail('')
     setRole('author')
     setError(null)
+    setSuccess(null)
     onClose()
   }, [onClose])
 
@@ -164,6 +183,11 @@ export default function MembersDialog({
           {error && (
             <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
               {error}
+            </div>
+          )}
+          {success && (
+            <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+              {success}
             </div>
           )}
 
@@ -213,6 +237,7 @@ export default function MembersDialog({
 
             {members.map((m) => {
               const isSelf = Boolean(currentUserId && m.userId === currentUserId)
+              const locked = m.role === 'system-admin' && !canManageSystemAdmins
               return (
                 <div
                   key={m.userId}
@@ -220,7 +245,7 @@ export default function MembersDialog({
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-gray-800">
-                      {m.email ?? m.username ?? m.userId}
+                      {memberName(m)}
                       {isSelf ? <span className="ml-1 text-xs font-normal text-gray-400">(you)</span> : null}
                     </p>
                     <p className="mt-0.5 text-xs text-gray-400">{roleLabel(m.role)}</p>
@@ -228,20 +253,30 @@ export default function MembersDialog({
                   <select
                     className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-700"
                     value={m.role ?? ''}
-                    disabled={updatingUserId === m.userId}
-                    onChange={(e) => void handleRoleChange(m, e.target.value as TenantMemberRole)}
+                    disabled={updatingUserId === m.userId || locked}
+                    title={locked ? 'Only a System Admin can change a System Admin' : undefined}
+                    onChange={(e) => void handleRoleChange(m, (e.target.value || null) as TenantMemberRole | null)}
                     aria-label={`Role for ${m.email ?? m.userId}`}
                   >
-                    {m.role ? null : <option value="" disabled>No role</option>}
+                    <option value="">No role</option>
                     {ROLE_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
+                      <option
+                        key={o.value}
+                        value={o.value}
+                        disabled={o.value === 'system-admin' && !canManageSystemAdmins}
+                      >
+                        {o.label}
+                      </option>
                     ))}
                   </select>
                   <button
                     type="button"
-                    title="Remove member"
+                    title={isSelf
+                      ? 'You cannot delete your own account'
+                      : locked ? 'Only a System Admin can delete a System Admin' : 'Delete user'}
                     onClick={() => setDeleteTarget(m)}
-                    className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:text-red-500"
+                    disabled={isSelf || locked}
+                    className="shrink-0 rounded p-1 text-gray-400 transition-colors enabled:hover:text-red-500 disabled:opacity-50"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
@@ -279,7 +314,13 @@ export default function MembersDialog({
                   onChange={(e) => setRole(e.target.value as TenantMemberRole)}
                 >
                   {ROLE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option
+                      key={o.value}
+                      value={o.value}
+                      disabled={o.value === 'system-admin' && !canManageSystemAdmins}
+                    >
+                      {o.label}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -309,13 +350,15 @@ export default function MembersDialog({
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => { if (!v) setDeleteTarget(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove member</DialogTitle>
+            <DialogTitle>Delete user</DialogTitle>
             <DialogDescription>
-              Remove access for{' '}
+              Delete{' '}
               <span className="font-medium text-gray-800">
-                {deleteTarget?.email ?? deleteTarget?.username ?? deleteTarget?.userId}
+                {deleteTarget ? memberName(deleteTarget) : null}
               </span>
-              ? They will lose access to this organization until added again.
+              ? This removes their account. If they can still sign in through SSO, they will
+              be added again as a new user with the default role. To keep them out, set their
+              role to No role instead.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -323,7 +366,7 @@ export default function MembersDialog({
               Cancel
             </Button>
             <Button variant="destructive" onClick={() => void handleDelete()} disabled={deleting}>
-              {deleting ? 'Removing...' : 'Remove'}
+              {deleting ? 'Deleting...' : 'Delete'}
             </Button>
           </DialogFooter>
         </DialogContent>

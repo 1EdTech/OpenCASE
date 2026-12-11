@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tokenHasCaseOwner } from './tokenScopes'
+import { tokenHasCaseOwner, tokenHasSystemAdmin } from './tokenScopes'
 
 function makeToken (payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url')
@@ -26,6 +26,13 @@ describe('tokenScopes', () => {
 
   it('returns false for author-only tokens', () => {
     expect(tokenHasCaseOwner(makeToken({ scope: 'case.read case.write author' }))).toBe(false)
+  })
+
+  it('detects System Admin from the role or the case.admin scope', () => {
+    expect(tokenHasSystemAdmin(makeToken({ resource_access: { 'tenant-system': { roles: ['system-admin'] } } }))).toBe(true)
+    expect(tokenHasSystemAdmin(makeToken({ scope: 'case.admin' }))).toBe(true)
+    expect(tokenHasSystemAdmin(makeToken({ resource_access: { 'tenant-system': { roles: ['admin'] } } }))).toBe(false)
+    expect(tokenHasCaseOwner(makeToken({ resource_access: { 'tenant-system': { roles: ['system-admin'] } } }))).toBe(true)
   })
 
   it('detects case.admin (system admin) as tenant admin for UI', () => {
