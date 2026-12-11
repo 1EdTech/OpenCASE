@@ -7,12 +7,14 @@ import type { HomeFramework } from '@/ui/home/frameworkStore'
 import type { Association, AssociationType, Framework } from '@/domain/framework/model/types'
 import type { AssociationId, ItemId } from '@/domain/shared/types'
 import { applyInlineAlignmentEdits } from '@/domain/framework/inlineAlignmentEdits'
+import { associationCountsByItem } from '@/domain/framework/itemAssociations'
 import { buildAlignmentFrameworkPackage } from '@/domain/framework/alignmentFrameworks'
 import {
   externalAlignmentsOf,
   groupExternalAlignments,
   hostedLookupCandidates,
   isRemoteTargetId,
+  selfAlignmentsOf,
   type ExternalAlignmentTarget,
   type HostedDocumentRef,
 } from '@/domain/framework/externalAlignments'
@@ -50,7 +52,7 @@ const ALIGNMENT_ASSOCIATION_TYPES: Array<{ value: string; label: string }> = [
   { value: 'isRelatedTo', label: 'Is Related To' },
   { value: 'isPeerOf', label: 'Is Peer Of' },
   { value: 'precedes', label: 'Precedes' },
-  { value: 'isReplacedBy', label: 'Is Replaced By' },
+  { value: 'replacedBy', label: 'Replaced By' },
 ]
 
 type LineCoord = {
@@ -255,6 +257,14 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
 
   const activeFrameworkId = frameworkNodeId
 
+  // This framework's items as the editor has them, so items added in this session count as its own.
+  // Keyed on the identifiers alone: editing an item's text doesn't change which items there are.
+  const ownItemIdsKey = useMemo(() => cfItems.map((i) => i.identifier).join('\n'), [cfItems])
+  const isOwnItem = useMemo(() => {
+    const ids = new Set(ownItemIdsKey ? ownItemIdsKey.split('\n') : [])
+    return (id: string) => ids.has(id)
+  }, [ownItemIdsKey])
+
   // ── Core state ──
   const [targets, setTargets] = useState<TargetEntry[]>([])
   const [expandedTargetId, setExpandedTargetId] = useState<string | null>(null)
@@ -267,10 +277,22 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
   const lookedUpIdsRef = useRef<Set<string>>(new Set())
   // Bumped when a framework arrives on the server, so remembered misses are looked up again.
   const [hostedLookupRevision, setHostedLookupRevision] = useState(0)
-  const inlineAssociations = useMemo<PendingAssociation[]>(
-    () => externalTargets.flatMap((t) => t.alignments.map((a) => ({ ...a, toFrameworkId: t.id, inline: true }))),
-    [externalTargets],
+  // Self alignments: associations between two of this framework's own items, stored in it like
+  // its inline external alignments. They're shown under the framework itself as the target.
+  const selfAssociations = useMemo<PendingAssociation[]>(
+    () => (editedFramework && activeFrameworkId
+      ? selfAlignmentsOf(editedFramework, isOwnItem).map((a) => ({ ...a, toFrameworkId: activeFrameworkId, inline: true }))
+      : []),
+    [editedFramework, activeFrameworkId, isOwnItem],
   )
+  const inlineAssociations = useMemo<PendingAssociation[]>(
+    () => [
+      ...externalTargets.flatMap((t) => t.alignments.map((a) => ({ ...a, toFrameworkId: t.id, inline: true }))),
+      ...selfAssociations,
+    ],
+    [externalTargets, selfAssociations],
+  )
+  const inlineAssociationIds = useMemo(() => new Set(inlineAssociations.map((a) => a.id)), [inlineAssociations])
   // Everything drawn in the panel: alignment-document associations and inline ones.
   const shownAssociations = useMemo(
     () => (inlineAssociations.length > 0 ? [...pendingAssociations, ...inlineAssociations] : pendingAssociations),
@@ -470,6 +492,18 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
     return counts
   }, [shownAssociations, expandedTargetId])
 
+  // How many associations each item of this framework takes part in, whatever they point to: those
+  // stored in it (as they'll be saved) and those in its alignment frameworks. Shown on the item in the tree.
+  const relationCounts = useMemo(() => {
+    const counts = editedFramework ? associationCountsByItem(editedFramework, isOwnItem) : new Map<string, number>()
+    const add = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (const a of pendingAssociations) {
+      add(a.fromItemId)
+      if (a.toFrameworkId === activeFrameworkId && a.toItemId !== a.fromItemId) add(a.toItemId)
+    }
+    return counts
+  }, [editedFramework, isOwnItem, pendingAssociations, activeFrameworkId])
+
   // ── SVG line calculation ──
 
   const recalculateLines = useCallback(() => {
@@ -633,7 +667,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
   // says which hosted framework holds each destination; everything else is remote. Each hosted
   // framework and remote source joins the target list.
   useEffect(() => {
-    const alignments = editedFramework ? externalAlignmentsOf(editedFramework) : []
+    const alignments = editedFramework ? externalAlignmentsOf(editedFramework, isOwnItem) : []
     if (alignments.length === 0) {
       setExternalTargets([])
       return
@@ -672,7 +706,16 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
         })
     }
     return () => { cancelled = true }
-  }, [editedFramework, onLookupItemDocuments, hostedLookupRevision])
+  }, [editedFramework, isOwnItem, onLookupItemDocuments, hostedLookupRevision])
+
+  // A framework with self alignments is its own target, like the frameworks its inline alignments point into.
+  const hasSelfAssociations = selfAssociations.length > 0
+  useEffect(() => {
+    if (!hasSelfAssociations || !activeFrameworkId) return
+    setTargets((prev) => (prev.some((t) => t.id === activeFrameworkId)
+      ? prev
+      : [...prev, { id: activeFrameworkId, alignmentDocId: globalThis.crypto?.randomUUID?.() ?? `align-${Date.now()}-${activeFrameworkId}`, hasUnsavedChanges: false }]))
+  }, [hasSelfAssociations, activeFrameworkId])
 
   // When expanding a pre-populated target whose framework data isn't loaded yet, fetch it
   useEffect(() => {
@@ -760,15 +803,22 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
     const originUri = fromCfItem?.uri ?? `urn:case:item:${fromItemId}`
     const destinationUri = toCfItem?.uri ?? `urn:case:item:${toItemId}`
 
-    // Inline: the association is stored in this framework and saved with it. Self alignments
-    // aren't associations to another framework and keep going to an alignment document.
-    if (expandedTargetId !== activeFrameworkId && (storesInline || isRemoteTargetId(expandedTargetId))) {
+    // Inline: the association is stored in this framework and saved with it — as CASE 1.1 stores an
+    // association, in the document of its origin. That includes self alignments.
+    if (storesInline || isRemoteTargetId(expandedTargetId)) {
+      // The same link already stored here isn't added twice.
+      const isDuplicate = inlineAssociations.some((a) =>
+        a.toFrameworkId === expandedTargetId && a.fromItemId === fromItemId && a.toItemId === toItemId && a.associationType === 'isRelatedTo')
+      if (isDuplicate) {
+        setDragOverItemId(null)
+        return
+      }
       // A remote destination keeps what's known about it from the associations already pointing there.
       const known = inlineAssociations.find((a) => a.toItemId === toItemId)
       const knownMetadata = known
         ? editedFramework?.associations.get(known.id as AssociationId)?.metadata
         : undefined
-      if (!isRemoteTargetId(expandedTargetId)) {
+      if (!isRemoteTargetId(expandedTargetId) && expandedTargetId !== activeFrameworkId) {
         hostedDocumentsRef.current = {
           ...hostedDocumentsRef.current,
           [toItemId]: { identifier: expandedTargetId, title: targetTitle(expandedTargetId) },
@@ -1046,6 +1096,8 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
           >
             {lineCoords.map((line) => {
               const isHovered = hoveredLineId === line.id
+              // Teal for associations stored in this framework, purple for those in an alignment document.
+              const isInline = inlineAssociationIds.has(line.id)
               return (
                 <g key={line.id}>
                   {/* Transparent hit area — solid lines collapse one level, dashed lines expand to reveal items */}
@@ -1065,7 +1117,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
                   {/* Visible stroke: solid when both items are visible, dashed when proxied via ancestor */}
                   <path
                     d={line.d}
-                    stroke={isHovered ? '#9333ea' : '#c084fc'}
+                    stroke={isInline ? (isHovered ? '#0f766e' : '#2dd4bf') : (isHovered ? '#9333ea' : '#c084fc')}
                     strokeWidth={isHovered ? 2.5 : 1.5}
                     strokeDasharray={line.isDashed ? '5 3' : undefined}
                     fill="none"
@@ -1097,6 +1149,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
                 isDraggable={Boolean(expandedTargetFramework) || expandedRemoteTarget !== null}
                 onDragStart={handleLeftDragStart}
                 associationCounts={leftAssociationCounts}
+                relationCounts={relationCounts}
                 onBadgeClick={handleLeftBadgeClick}
                 belowHeaderSlot={(
                   <button
@@ -1290,7 +1343,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
                 key={assoc.id}
                 className="flex items-center gap-2 rounded-lg px-1 py-1.5 hover:bg-slate-50"
               >
-                {assoc.inline && !storesInline && !isRemoteTargetId(assoc.toFrameworkId) ? (
+                {assoc.inline && !storesInline && !isRemoteTargetId(assoc.toFrameworkId) && assoc.toFrameworkId !== activeFrameworkId ? (
                   <span
                     className="shrink-0 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700"
                     title="Stored in this framework — shown read-only"
@@ -1321,7 +1374,7 @@ export default function TreePanelView({ availableFrameworks = [], serverFramewor
                 >
                   {label}
                 </span>
-                {(!assoc.inline || storesInline || isRemoteTargetId(assoc.toFrameworkId)) && (
+                {(!assoc.inline || storesInline || isRemoteTargetId(assoc.toFrameworkId) || assoc.toFrameworkId === activeFrameworkId) && (
                   <button
                     type="button"
                     className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 focus:outline-none"

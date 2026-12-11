@@ -4,6 +4,7 @@ import {
   groupExternalAlignments,
   hostedLookupCandidates,
   isRemoteTargetId,
+  selfAlignmentsOf,
   type ExternalAlignment,
 } from './externalAlignments'
 import type { Association, Framework, Item } from '@/domain/framework/model/types'
@@ -105,6 +106,62 @@ describe('externalAlignmentsOf', () => {
     const [a] = externalAlignmentsOf(fw)
     expect(a.originUri).toBe('https://case.example/CFItems/item-1')
     expect(a.destinationUri).toBe('urn:case:item:other-item')
+  })
+
+  it('treats items the caller counts as its own (e.g. added in the editor) as inside the framework', () => {
+    const fw = framework(items, [
+      assoc('to-new', 'item-1', 'new-item'),
+      assoc('from-new', 'new-item', 'other-item'),
+    ])
+    const isOwnItem = (id: string) => ['item-1', 'item-2', 'new-item'].includes(id)
+
+    expect(externalAlignmentsOf(fw, isOwnItem).map((a) => a.id)).toEqual(['from-new'])
+  })
+})
+
+describe('selfAlignmentsOf', () => {
+  const items = [item('item-1'), item('item-2'), item('item-3')]
+
+  it('returns non-hierarchical associations between two items of the framework', () => {
+    const fw = framework(items, [
+      assoc('a-1', 'item-1', 'item-2', 'precedes', { destinationTitle: 'Item 2' }),
+      assoc('a-2', 'item-3', 'item-1', 'isRelatedTo', { destinationTargetType: 'CASE' }),
+    ])
+
+    expect(selfAlignmentsOf(fw)).toEqual([
+      {
+        id: 'a-1',
+        fromItemId: 'item-1',
+        toItemId: 'item-2',
+        associationType: 'precedes',
+        originUri: 'https://case.example/CFItems/item-1',
+        destinationUri: 'urn:case:item:item-2',
+        destinationTitle: 'Item 2',
+        destinationTargetType: undefined,
+      },
+      expect.objectContaining({ id: 'a-2', fromItemId: 'item-3', toItemId: 'item-1' }),
+    ])
+  })
+
+  it('skips hierarchy, links to itself, the CFDocument, outside nodes and non-CASE targets', () => {
+    const fw = framework(items, [
+      assoc('child', 'item-2', 'item-1', 'isChildOf'),
+      assoc('part', 'item-3', 'item-1', 'isPartOf'),
+      assoc('loop', 'item-1', 'item-1'),
+      assoc('doc', 'item-1', 'doc-1', 'exactMatchOf'),
+      assoc('outside', 'item-1', 'other-item'),
+      assoc('incoming', 'other-item', 'item-1'),
+      assoc('non-case', 'item-1', 'item-2', 'isRelatedTo', { destinationTargetType: 'ext:outcomes' }),
+    ])
+
+    expect(selfAlignmentsOf(fw)).toEqual([])
+  })
+
+  it('includes items the caller counts as its own', () => {
+    const fw = framework(items, [assoc('a-1', 'item-1', 'new-item')])
+
+    expect(selfAlignmentsOf(fw).map((a) => a.id)).toEqual([])
+    expect(selfAlignmentsOf(fw, (id) => id === 'new-item' || fw.items.has(id as ItemId)).map((a) => a.id)).toEqual(['a-1'])
   })
 })
 

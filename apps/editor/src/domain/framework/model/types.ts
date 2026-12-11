@@ -4,6 +4,7 @@ export type FrameworkStatus = 'Draft' | 'Published'
 
 export type ItemType = 'Standard' | 'LearningOutcome' | 'Competency' | 'Skill'
 
+/** The CASE 1.1 association types. */
 export type AssociationType =
   | 'isChildOf'
   | 'isPartOf'
@@ -11,7 +12,10 @@ export type AssociationType =
   | 'isPeerOf'
   | 'exactMatchOf'
   | 'precedes'
-  | 'isReplacedBy'
+  | 'replacedBy'
+  | 'exemplar'
+  | 'hasSkillLevel'
+  | 'isTranslationOf'
 
 /**
  * Where a framework stores its associations to other frameworks: in its own

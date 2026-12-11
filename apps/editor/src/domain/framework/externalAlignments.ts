@@ -1,4 +1,5 @@
-import type { Framework } from '@/domain/framework/model/types'
+import type { Association, Framework } from '@/domain/framework/model/types'
+import type { ItemId } from '@/domain/shared/types'
 
 /**
  * A non-hierarchical association stored in this framework's own CFPackage
@@ -34,6 +35,17 @@ export function isRemoteTargetId(id: string): boolean {
 }
 
 /**
+ * Whether an identifier is one of the framework's own items. Defaults to the
+ * items of the framework as given; the editor passes its live items, so items
+ * added in this session count too.
+ */
+export type IsOwnItem = (identifier: string) => boolean
+
+function itemsOf(framework: Framework): IsOwnItem {
+  return (identifier) => framework.items.has(identifier as ItemId)
+}
+
+/**
  * The framework's inline external alignments: non-hierarchical associations
  * from one of its items to a node that isn't one of its items.
  *
@@ -41,34 +53,58 @@ export function isRemoteTargetId(id: string): boolean {
  * framework's `exactMatchOf` to each subject framework) aren't item-to-item
  * alignments and are left out.
  */
-export function externalAlignmentsOf(framework: Framework): ExternalAlignment[] {
+export function externalAlignmentsOf(framework: Framework, isOwnItem: IsOwnItem = itemsOf(framework)): ExternalAlignment[] {
   const frameworkId = String(framework.id)
   const result: ExternalAlignment[] = []
   for (const a of framework.associations.values()) {
     if (HIERARCHICAL_TYPES.has(a.associationType)) continue
-    if (!framework.items.has(a.fromItemId)) continue
-    if (framework.items.has(a.toItemId)) continue
-    const toItemId = String(a.toItemId)
-    if (toItemId === frameworkId) continue
+    if (!isOwnItem(String(a.fromItemId))) continue
+    if (isOwnItem(String(a.toItemId))) continue
+    if (String(a.toItemId) === frameworkId) continue
 
-    const md = a.metadata ?? {}
-    const destinationUri = md.destinationUri ?? `urn:case:item:${toItemId}`
-    if (/\/CFDocuments\//.test(destinationUri)) continue
-
-    const fromItemId = String(a.fromItemId)
-    const itemUri = (framework.items.get(a.fromItemId)?.metadata as Record<string, unknown> | undefined)?.caseUri
-    result.push({
-      id: String(a.id),
-      fromItemId,
-      toItemId,
-      associationType: a.associationType,
-      originUri: md.originUri ?? (typeof itemUri === 'string' ? itemUri : `urn:case:item:${fromItemId}`),
-      destinationUri,
-      destinationTitle: md.destinationTitle,
-      destinationTargetType: md.destinationTargetType,
-    })
+    const alignment = toAlignment(framework, a)
+    if (/\/CFDocuments\//.test(alignment.destinationUri)) continue
+    result.push(alignment)
   }
   return result
+}
+
+/**
+ * The framework's self alignments: non-hierarchical associations from one of
+ * its items to another of its items (e.g. `precedes` or `isRelatedTo` within
+ * the framework). CASE 1.1 keeps them in the framework itself, like its inline
+ * external alignments; the Tree View shows them under the framework as its own
+ * target. Non-CASE targets aren't items and are left out.
+ */
+export function selfAlignmentsOf(framework: Framework, isOwnItem: IsOwnItem = itemsOf(framework)): ExternalAlignment[] {
+  const result: ExternalAlignment[] = []
+  for (const a of framework.associations.values()) {
+    if (HIERARCHICAL_TYPES.has(a.associationType)) continue
+    const fromItemId = String(a.fromItemId)
+    const toItemId = String(a.toItemId)
+    if (fromItemId === toItemId || !isOwnItem(fromItemId) || !isOwnItem(toItemId)) continue
+    const targetType = a.metadata?.destinationTargetType
+    if (targetType && targetType !== 'CASE') continue
+    result.push(toAlignment(framework, a))
+  }
+  return result
+}
+
+function toAlignment(framework: Framework, a: Association): ExternalAlignment {
+  const md = a.metadata ?? {}
+  const fromItemId = String(a.fromItemId)
+  const toItemId = String(a.toItemId)
+  const itemUri = (framework.items.get(a.fromItemId)?.metadata as Record<string, unknown> | undefined)?.caseUri
+  return {
+    id: String(a.id),
+    fromItemId,
+    toItemId,
+    associationType: a.associationType,
+    originUri: md.originUri ?? (typeof itemUri === 'string' ? itemUri : `urn:case:item:${fromItemId}`),
+    destinationUri: md.destinationUri ?? `urn:case:item:${toItemId}`,
+    destinationTitle: md.destinationTitle,
+    destinationTargetType: md.destinationTargetType,
+  }
 }
 
 /** Destination identifiers worth asking the server about — non-CASE targets can never be hosted. */
