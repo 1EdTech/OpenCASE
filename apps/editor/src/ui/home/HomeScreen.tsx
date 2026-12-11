@@ -14,7 +14,7 @@ import { useAuth } from '@/app/providers/AuthProvider'
 import { getAppConfig } from '@/app/config'
 import { CaseApiClient, type CfDocumentSummary } from '@/infrastructure/caseApi/CaseApiClient'
 import { createFetchHttpClient } from '@/infrastructure/caseApi/http'
-import { tokenHasCaseOwner, decodeJwtPayload } from '@/infrastructure/auth/tokenScopes'
+import { tokenHasCaseOwner, tokenHasSystemAdmin, decodeJwtPayload } from '@/infrastructure/auth/tokenScopes'
 import { ADOPTION_STATUS_OPTIONS } from '@/domain/framework/model/adoptionStatus'
 
 /** Compute initials from a display name */
@@ -186,6 +186,7 @@ export default function HomeScreen({
   const { status, tenantId, userName, signOut, getAccessToken, changePassword, accessToken } = useAuth()
   const cfg = getAppConfig()
   const isTenantAdmin = useMemo(() => tokenHasCaseOwner(accessToken), [accessToken])
+  const isSystemAdmin = useMemo(() => tokenHasSystemAdmin(accessToken), [accessToken])
   const currentUserId = useMemo(() => {
     const payload = decodeJwtPayload(accessToken)
     return typeof payload?.sub === 'string' ? payload.sub : null
@@ -1049,6 +1050,7 @@ export default function HomeScreen({
           api={api}
           tenantId={tenantId}
           currentUserId={currentUserId}
+          canManageSystemAdmins={isSystemAdmin}
         />
       )}
 

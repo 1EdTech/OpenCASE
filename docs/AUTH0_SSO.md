@@ -244,7 +244,9 @@ This works well for most setups. If you want to **skip the review page** and cre
 
 Roles are assigned automatically. The first time a user signs in to the Editor (through Auth0, or with a Keycloak account created by hand), the Editor calls `POST /management/tenants/{tenantId}/members/ensure-self`. If the user has no role and has never had one, OpenCASE gives them **author** (`case.read` + `case.write`) and the Editor refreshes their access token so it applies straight away.
 
-Tenant admins change roles in the Editor's **Members** dialog, which lists every Keycloak user, including users with no role. A user removed there keeps no role on later sign-ins: OpenCASE records that it has managed the user's role in the `opencaseRoleProvisioned` user attribute, which it declares in the realm's user profile at startup.
+Tenant admins change roles in the Editor's **Members** dialog, which lists every Keycloak user, including users with no role. A user set to **No role** there keeps no role on later sign-ins: OpenCASE records that it has managed the user's role in the `opencaseRoleProvisioned` user attribute, which it declares in the realm's user profile at startup.
+
+The trash icon in the Members dialog deletes the user from Keycloak. A deleted user who signs in through Auth0 again is created as a new user and gets **author**, so use **No role** to keep someone out.
 
 The tenant is `DEFAULT_TENANT_ID`, or `system` when that is empty.
 

@@ -48,7 +48,8 @@ function collectScopes (payload: Record<string, unknown>): Set<string> {
   }
 
   // Membership labels + case.* hierarchy (matches OpenCASE middleware)
-  if (scopes.has('admin') || scopes.has('case.owner')) {
+  if (scopes.has('system-admin')) scopes.add('case.admin')
+  if (scopes.has('system-admin') || scopes.has('admin') || scopes.has('case.owner')) {
     scopes.add('case.owner')
     scopes.add('case.write')
     scopes.add('case.read')
@@ -60,6 +61,13 @@ function collectScopes (payload: Record<string, unknown>): Set<string> {
   }
 
   return scopes
+}
+
+/** True when the access token has System Admin (`system-admin` role or `case.admin` scope). */
+export function tokenHasSystemAdmin (accessToken: string | null | undefined): boolean {
+  const payload = decodeJwtPayload(accessToken)
+  if (!payload) return false
+  return collectScopes(payload).has('case.admin')
 }
 
 /** True when the access token can manage tenant members/keys (owner, membership admin, or system case.admin). */

@@ -4,12 +4,13 @@ import { randomBytes } from 'node:crypto'
 import type { KeycloakAdminClient } from '../../../../infrastructure/keycloak/KeycloakAdminClient'
 import { OidcJwtVerifier } from '../../../../infrastructure/auth/OidcJwtVerifier'
 import { requireMatchingTenant } from '../../middleware/tenantAccess'
+import { userHasScope } from '../../middleware/scope'
 import { getParam } from '../../utils/expressParams'
 import {
-  isManagedMembershipRole,
   isMemberRole,
   keycloakRolesForMemberRole,
   memberRoleFromScopes,
+  scopesForMemberRole,
   TENANT_MEMBERSHIP_ROLES,
   type MemberRole
 } from '../../../../domain/user/memberRoles'
@@ -20,7 +21,8 @@ import { logger } from '../../../../infrastructure/logging/Logger'
  * Keycloak remains the source of truth for membership.
  *
  * Roles visible in Keycloak Admin Console (Clients → tenant-{id} → Roles):
- *   viewer, author, admin  (composites of case.read / case.write / case.owner)
+ *   viewer, author, admin, system-admin  (composites of case.read / case.write / case.owner / case.admin)
+ * A user is assigned just one of them.
  */
 export class MembersManagementController {
   constructor (
@@ -35,6 +37,18 @@ export class MembersManagementController {
   private async resolveTenantClient (tenantId: string): Promise<{ id: string, clientId: string } | null> {
     const clientId = OidcJwtVerifier.computeTenantClientId(this.cfg.clientIdPrefix, tenantId)
     return await this.admin.findClientByClientIdPublic(clientId)
+  }
+
+  private async currentMemberRole (userId: string, clientUuid: string): Promise<MemberRole | null> {
+    const current = await this.admin.getUserClientRoleMappings(userId, clientUuid)
+    return memberRoleFromScopes(current.map((r: any) => r?.name as string).filter(Boolean))
+  }
+
+  /** Only a System Admin can grant System Admin, or change or delete a System Admin. */
+  private refuseSystemAdminChange (req: Request, res: Response, ...roles: Array<MemberRole | null>): boolean {
+    if (!roles.includes('system-admin') || userHasScope((req as any).user, 'case.admin')) return false
+    res.status(403).json({ error: 'Forbidden', message: 'Only a System Admin can grant, change, or delete System Admin' })
+    return true
   }
 
   list: RequestHandler = async (req: Request, res: Response) => {
@@ -55,13 +69,13 @@ export class MembersManagementController {
       ])
       const rolesByUserId = new Map(usersWithRoles.map(u => [u.id, u.roles]))
       const members = allUsers.map(u => {
-        const roles = rolesByUserId.get(u.id) ?? []
+        const role = memberRoleFromScopes(rolesByUserId.get(u.id) ?? [])
         return {
           userId: u.id,
           email: u.email ?? null,
           username: u.username ?? null,
-          role: memberRoleFromScopes(roles),
-          scopes: roles.filter(isManagedMembershipRole)
+          role,
+          scopes: role ? scopesForMemberRole(role) : []
         }
       })
 
@@ -81,8 +95,9 @@ export class MembersManagementController {
       const role = req.body?.role as MemberRole
       if (!email) return res.status(400).json({ error: 'email is required' })
       if (!isMemberRole(role)) {
-        return res.status(400).json({ error: 'role must be one of: viewer, author, admin' })
+        return res.status(400).json({ error: 'role must be one of: viewer, author, admin, system-admin' })
       }
+      if (this.refuseSystemAdminChange(req, res, role)) return
 
       const client = await this.resolveTenantClient(tenantId)
       if (!client) return res.status(404).json({ error: 'Tenant client not found' })
@@ -92,6 +107,7 @@ export class MembersManagementController {
         email,
         enabled: true
       })
+      if (!created && this.refuseSystemAdminChange(req, res, await this.currentMemberRole(userId, client.id))) return
 
       let temporaryPassword: string | null = null
       if (created) {
@@ -100,14 +116,13 @@ export class MembersManagementController {
         await this.admin.setUserPassword(userId, temporaryPassword, true)
       }
 
-      const roles = keycloakRolesForMemberRole(role)
-      await this.admin.setMemberRole(userId, client.id, roles)
+      await this.admin.setMemberRole(userId, client.id, keycloakRolesForMemberRole(role))
 
       return res.status(201).json({
         userId,
         email,
         role,
-        scopes: roles,
+        scopes: scopesForMemberRole(role),
         temporaryPassword,
         mustChangePassword: temporaryPassword !== null,
         created
@@ -126,9 +141,10 @@ export class MembersManagementController {
       const userId = getParam(req, 'userId')
       if (!userId) return res.status(400).json({ error: 'Missing userId' })
 
-      const role = req.body?.role as MemberRole
-      if (!isMemberRole(role)) {
-        return res.status(400).json({ error: 'role must be one of: viewer, author, admin' })
+      // null removes the user's roles; ensure-self won't give them the default role back.
+      const role = req.body?.role as MemberRole | null
+      if (role !== null && !isMemberRole(role)) {
+        return res.status(400).json({ error: 'role must be one of: viewer, author, admin, system-admin, or null' })
       }
 
       const client = await this.resolveTenantClient(tenantId)
@@ -137,14 +153,15 @@ export class MembersManagementController {
       const user = await this.admin.getUserById(userId)
       if (!user) return res.status(404).json({ error: 'User not found' })
 
-      const roles = keycloakRolesForMemberRole(role)
-      await this.admin.setMemberRole(userId, client.id, roles)
+      if (this.refuseSystemAdminChange(req, res, role, await this.currentMemberRole(userId, client.id))) return
+
+      await this.admin.setMemberRole(userId, client.id, role ? keycloakRolesForMemberRole(role) : [])
 
       return res.status(200).json({
         userId,
         email: user.email ?? null,
         role,
-        scopes: roles
+        scopes: role ? scopesForMemberRole(role) : []
       })
     } catch (error: any) {
       logger.error({ error: error?.message }, 'Failed to update member')
@@ -160,22 +177,24 @@ export class MembersManagementController {
       const userId = getParam(req, 'userId')
       if (!userId) return res.status(400).json({ error: 'Missing userId' })
 
+      const sub = (req as any).user?.sub
+      if (userId === sub) {
+        return res.status(400).json({ error: 'You cannot delete your own account' })
+      }
+
       const client = await this.resolveTenantClient(tenantId)
       if (!client) return res.status(404).json({ error: 'Tenant client not found' })
+      if (this.refuseSystemAdminChange(req, res, await this.currentMemberRole(userId, client.id))) return
 
-      const current = await this.admin.getUserClientRoleMappings(userId, client.id)
-      const currentNames = current.map((r: any) => r?.name as string).filter(Boolean)
-      const toRemove = currentNames.filter(isManagedMembershipRole)
-      if (toRemove.length > 0) {
-        await this.admin.removeClientRoles(userId, client.id, toRemove)
-      }
-      // Keep ensure-self from giving the default role back on the user's next login.
-      await this.admin.markMemberRoleProvisioned(userId)
+      // Deletes the Keycloak user. A user who can still sign in through SSO comes back
+      // as a new user with the default role; setting the role to null keeps them out.
+      const deleted = await this.admin.deleteUser(userId)
+      if (!deleted) return res.status(404).json({ error: 'User not found' })
 
-      return res.status(200).json({ status: 'removed', userId })
+      return res.status(200).json({ status: 'deleted', userId })
     } catch (error: any) {
-      logger.error({ error: error?.message }, 'Failed to remove member')
-      return res.status(400).json({ error: error?.message || 'Failed to remove member' })
+      logger.error({ error: error?.message }, 'Failed to delete member')
+      return res.status(400).json({ error: error?.message || 'Failed to delete member' })
     }
   }
 
@@ -215,15 +234,13 @@ export class MembersManagementController {
 
       await this.admin.ensureTenantMemberRoles(client.id)
 
-      const current = await this.admin.getUserClientRoleMappings(sub, client.id)
-      const currentNames = current.map((r: any) => r?.name as string).filter(Boolean)
-      const existingRole = memberRoleFromScopes(currentNames)
+      const existingRole = await this.currentMemberRole(sub, client.id)
       if (existingRole) {
         return res.status(200).json({
           status: 'unchanged',
           userId: sub,
           role: existingRole,
-          scopes: currentNames.filter(isManagedMembershipRole)
+          scopes: scopesForMemberRole(existingRole)
         })
       }
 
@@ -232,8 +249,7 @@ export class MembersManagementController {
       }
 
       const role: MemberRole = 'author'
-      const roles = keycloakRolesForMemberRole(role)
-      await this.admin.setMemberRole(sub, client.id, roles)
+      await this.admin.setMemberRole(sub, client.id, keycloakRolesForMemberRole(role))
 
       logger.info({ tenantId, userId: sub }, 'ensure-self assigned default author roles')
 
@@ -241,7 +257,7 @@ export class MembersManagementController {
         status: 'assigned',
         userId: sub,
         role,
-        scopes: roles,
+        scopes: scopesForMemberRole(role),
         note: 'Refresh the access token to pick up the new scopes'
       })
     } catch (error: any) {

@@ -515,19 +515,19 @@ export class CaseApiClient {
   }
 
   /**
-   * Update a member's role.
+   * Update a member's role. `null` removes their roles.
    * Requires `case.owner` scope.
    */
   async updateMember(params: {
     tenantId: string
     userId: string
-    role: TenantMemberRole
+    role: TenantMemberRole | null
   }): Promise<TenantMember> {
     const url = `/management/tenants/${encodeURIComponent(params.tenantId)}/members/${encodeURIComponent(params.userId)}`
     const res = (await this._http.patch(url, { role: params.role })) as unknown
     if (res && typeof res === 'object') {
-      const obj = res as { userId?: string; email?: string | null; role?: TenantMemberRole; scopes?: string[] }
-      if (obj.userId && obj.role) {
+      const obj = res as { userId?: string; email?: string | null; role?: TenantMemberRole | null; scopes?: string[] }
+      if (obj.userId && obj.role !== undefined) {
         return {
           userId: obj.userId,
           email: obj.email ?? null,
@@ -541,7 +541,7 @@ export class CaseApiClient {
   }
 
   /**
-   * Remove a member's roles for this tenant.
+   * Delete the user from Keycloak.
    * Requires `case.owner` scope.
    */
   async deleteMember(params: { tenantId: string; userId: string }): Promise<void> {
@@ -771,7 +771,7 @@ export type ApiKeySummary = {
   description: string
 }
 
-export type TenantMemberRole = 'viewer' | 'author' | 'admin'
+export type TenantMemberRole = 'viewer' | 'author' | 'admin' | 'system-admin'
 
 export type TenantMember = {
   userId: string

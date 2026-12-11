@@ -157,13 +157,18 @@ OpenCASE uses Keycloak client roles to control access:
 - `case.write` implies `case.read`
 - `case.admin` is orthogonal (system tenant only; does not imply tenant scopes)
 
-**Member roles** (mapped to client roles via `/management/tenants/{tenantId}/members`):
+**Member roles** (client roles on the tenant client, set via `/management/tenants/{tenantId}/members`):
 
 | Role | Scopes |
 |------|--------|
 | `viewer` | `case.read` |
 | `author` | `case.read`, `case.write` |
 | `admin` | `case.read`, `case.write`, `case.owner` |
+| `system-admin` | `case.read`, `case.write`, `case.owner`, `case.admin` |
+
+Scopes are the permissions the API checks; roles are what users are assigned. Each role is a Keycloak composite of its scopes, and a user is assigned only the role, so Keycloak shows one OpenCASE role per user. At startup OpenCASE removes the scope roles that earlier versions also assigned directly.
+
+Only a System Admin can grant `system-admin`, or change or delete a user who has it. The bootstrap admin (`KEYCLOAK_SYSTEM_ADMIN_EMAIL`) is given `system-admin` again on every startup.
 
 ### JWT Token Claims
 
@@ -336,7 +341,7 @@ Content-Type: application/json
 }
 ```
 
-Roles: `viewer` | `author` | `admin` (maps to scopes as above).
+Roles: `viewer` | `author` | `admin` | `system-admin` (maps to scopes as above).
 
 **Update member role:**
 ```bash
@@ -347,11 +352,15 @@ Content-Type: application/json
 { "role": "admin" }
 ```
 
-**Remove member** (removes this tenant’s client roles only; the user stays listed with no role and ensure-self won't give them one back):
+`"role": null` removes the user's roles. The user stays listed with no role, and ensure-self won't give them one back.
+
+**Delete member** (deletes the Keycloak user; you can't delete your own account):
 ```bash
 DELETE /management/tenants/{tenantId}/members/{userId}
 Authorization: Bearer {access_token}
 ```
+
+A deleted user who can still sign in through SSO comes back as a new user and gets the default role. Set their role to `null` to keep them out.
 
 **ensure-self** (no `case.*` scope; only in the `DEFAULT_TENANT_ID` tenant, `system` by default):
 ```bash

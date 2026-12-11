@@ -1,4 +1,5 @@
 import { logger } from '../logging/Logger'
+import { memberRoleFromScopes, TENANT_MEMBERSHIP_ROLES } from '../../domain/user/memberRoles'
 
 export interface KeycloakAdminClientConfig {
   baseUrl: string
@@ -155,14 +156,33 @@ export class KeycloakAdminClient {
     await this.ensureClientRole(clientUuid, 'case.read', 'Read frameworks (case.read)')
     await this.ensureClientRole(clientUuid, 'case.write', 'Author frameworks (case.write)')
     await this.ensureClientRole(clientUuid, 'case.owner', 'Tenant administrator (case.owner)')
+    await this.ensureClientRole(clientUuid, 'case.admin', 'System administrator (case.admin)')
 
     await this.ensureClientRole(clientUuid, 'viewer', 'Viewer — read frameworks')
     await this.ensureClientRole(clientUuid, 'author', 'Author — create and edit frameworks')
     await this.ensureClientRole(clientUuid, 'admin', 'Admin — manage members, API keys, and credentials')
+    await this.ensureClientRole(clientUuid, 'system-admin', 'System Admin — Admin plus system administration')
 
     await this.ensureClientRoleComposites(clientUuid, 'viewer', ['case.read'])
     await this.ensureClientRoleComposites(clientUuid, 'author', ['case.read', 'case.write'])
     await this.ensureClientRoleComposites(clientUuid, 'admin', ['case.read', 'case.write', 'case.owner'])
+    await this.ensureClientRoleComposites(clientUuid, 'system-admin', ['case.read', 'case.write', 'case.owner', 'case.admin'])
+  }
+
+  /**
+   * Reduce each user's OpenCASE roles to their one member role (e.g. `author` instead of
+   * `author` + `case.read` + `case.write`). Earlier versions assigned the case.* scopes directly
+   * as well; the composite role already puts them in the token.
+   */
+  async normalizeMemberRoleMappings (clientUuid: string): Promise<void> {
+    await this.ensureTenantMemberRoles(clientUuid)
+    const users = await this.listUsersWithClientRoles(clientUuid, [...TENANT_MEMBERSHIP_ROLES])
+    for (const user of users) {
+      const role = memberRoleFromScopes(user.roles)
+      if (!role || (user.roles.length === 1 && user.roles[0] === role)) continue
+      await this.setMemberRole(user.id, clientUuid, [role])
+      logger.info({ userId: user.id, role, previous: user.roles }, 'Reduced user roles to their member role')
+    }
   }
 
   private async ensureClientRoleComposites (
@@ -196,9 +216,8 @@ export class KeycloakAdminClient {
   }
 
   /**
-   * Set membership for a user on a tenant client to exactly one MemberRole.
-   * Assigns the human-readable role (viewer/author/admin) plus case.* scopes for JWT mappers.
-   * Only touches OpenCASE-managed roles; leaves other client roles alone.
+   * Set a user's OpenCASE roles on a tenant client to exactly `desiredRoleNames`
+   * (one member role, or none). Only touches OpenCASE-managed roles; leaves other client roles alone.
    */
   async setMemberRole (
     userId: string,
@@ -207,10 +226,7 @@ export class KeycloakAdminClient {
   ): Promise<void> {
     await this.ensureTenantMemberRoles(clientUuid)
 
-    const managed = new Set([
-      'case.read', 'case.write', 'case.owner',
-      'viewer', 'author', 'admin'
-    ])
+    const managed = new Set<string>(TENANT_MEMBERSHIP_ROLES)
     const desired = new Set(desiredRoleNames)
     const current = await this.getUserClientRoleMappings(userId, clientUuid)
     const currentNames = current.map((r: any) => r?.name as string).filter(Boolean)
@@ -392,6 +408,18 @@ export class KeycloakAdminClient {
     const u = await res.json().catch(() => null) as any
     if (!u?.id) return null
     return { id: u.id, username: u.username, email: u.email, enabled: u.enabled }
+  }
+
+  /** Delete a user from the realm. Returns false if the user does not exist. */
+  async deleteUser (userId: string): Promise<boolean> {
+    const realm = this.cfg.realm
+    const res = await this.requestRaw('DELETE', `/admin/realms/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`)
+    if (res.status === 404) return false
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      throw new Error(`Keycloak Admin API error: DELETE user ${userId} -> ${res.status}. ${text}`)
+    }
+    return true
   }
 
   /**

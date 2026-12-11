@@ -1,10 +1,13 @@
-export type MemberRole = 'viewer' | 'author' | 'admin'
+export type MemberRole = 'viewer' | 'author' | 'admin' | 'system-admin'
 
 /** JWT / scope roles used by OpenCASE middleware. */
-export const TENANT_CASE_ROLES = ['case.read', 'case.write', 'case.owner'] as const
+export const TENANT_CASE_ROLES = ['case.read', 'case.write', 'case.owner', 'case.admin'] as const
 
-/** Human-readable Keycloak client roles shown in the Admin Console and Members UI. */
-export const TENANT_MEMBER_ROLES = ['viewer', 'author', 'admin'] as const
+/**
+ * Human-readable Keycloak client roles shown in the Admin Console and Members UI.
+ * Each is a composite of its case.* scopes, and is the only role assigned to a user.
+ */
+export const TENANT_MEMBER_ROLES = ['viewer', 'author', 'admin', 'system-admin'] as const
 
 /** All Keycloak client roles managed by OpenCASE membership. */
 export const TENANT_MEMBERSHIP_ROLES = [
@@ -20,17 +23,19 @@ export function scopesForMemberRole (role: MemberRole): string[] {
       return ['case.read', 'case.write']
     case 'admin':
       return ['case.read', 'case.write', 'case.owner']
+    case 'system-admin':
+      return ['case.read', 'case.write', 'case.owner', 'case.admin']
     default:
       return []
   }
 }
 
 /**
- * Roles assigned on the Keycloak tenant client for a membership role:
- * the human-readable label (viewer/author/admin) plus the case.* scopes for JWT.
+ * Roles assigned on the Keycloak tenant client for a membership role: just the role itself.
+ * Its composite puts the case.* scopes in the token.
  */
 export function keycloakRolesForMemberRole (role: MemberRole): string[] {
-  return [...scopesForMemberRole(role), role]
+  return [role]
 }
 
 /**
@@ -39,6 +44,7 @@ export function keycloakRolesForMemberRole (role: MemberRole): string[] {
  */
 export function memberRoleFromScopes (scopes: string[]): MemberRole | null {
   const set = new Set(scopes)
+  if (set.has('system-admin') || set.has('case.admin')) return 'system-admin'
   if (set.has('admin') || set.has('case.owner')) return 'admin'
   if (set.has('author') || set.has('case.write')) return 'author'
   if (set.has('viewer') || set.has('case.read')) return 'viewer'
@@ -46,7 +52,7 @@ export function memberRoleFromScopes (scopes: string[]): MemberRole | null {
 }
 
 export function isMemberRole (value: unknown): value is MemberRole {
-  return value === 'viewer' || value === 'author' || value === 'admin'
+  return value === 'viewer' || value === 'author' || value === 'admin' || value === 'system-admin'
 }
 
 export function isManagedMembershipRole (name: string): boolean {

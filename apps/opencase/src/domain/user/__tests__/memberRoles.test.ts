@@ -10,14 +10,12 @@ describe('memberRoles', () => {
     expect(scopesForMemberRole('viewer')).toEqual(['case.read'])
     expect(scopesForMemberRole('author')).toEqual(['case.read', 'case.write'])
     expect(scopesForMemberRole('admin')).toEqual(['case.read', 'case.write', 'case.owner'])
+    expect(scopesForMemberRole('system-admin')).toEqual(['case.read', 'case.write', 'case.owner', 'case.admin'])
   })
 
-  it('includes Keycloak-visible membership role labels', () => {
-    expect(keycloakRolesForMemberRole('author')).toEqual([
-      'case.read',
-      'case.write',
-      'author'
-    ])
+  it('assigns only the role itself in Keycloak', () => {
+    expect(keycloakRolesForMemberRole('author')).toEqual(['author'])
+    expect(keycloakRolesForMemberRole('system-admin')).toEqual(['system-admin'])
   })
 
   it('derives highest role from scopes or labels', () => {
@@ -27,11 +25,15 @@ describe('memberRoles', () => {
     expect(memberRoleFromScopes(['author'])).toBe('author')
     expect(memberRoleFromScopes(['case.owner', 'case.read'])).toBe('admin')
     expect(memberRoleFromScopes(['admin'])).toBe('admin')
+    expect(memberRoleFromScopes(['system-admin'])).toBe('system-admin')
+    expect(memberRoleFromScopes(['case.admin'])).toBe('system-admin')
+    expect(memberRoleFromScopes(['admin', 'case.admin'])).toBe('system-admin')
     expect(memberRoleFromScopes([])).toBeNull()
   })
 
   it('validates role names', () => {
     expect(isMemberRole('viewer')).toBe(true)
+    expect(isMemberRole('system-admin')).toBe(true)
     expect(isMemberRole('user')).toBe(false)
   })
 })

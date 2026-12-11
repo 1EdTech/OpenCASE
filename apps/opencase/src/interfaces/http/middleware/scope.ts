@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express'
 
 /** Hierarchy: membership labels + case.* scopes. case.admin (system) is orthogonal. */
 const SCOPE_IMPLIES: Record<string, string[]> = {
+  'system-admin': ['case.admin', 'case.owner', 'case.write', 'case.read'],
   admin: ['case.owner', 'case.write', 'case.read'],
   author: ['case.write', 'case.read'],
   viewer: ['case.read'],
