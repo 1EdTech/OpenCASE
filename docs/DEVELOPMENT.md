@@ -82,6 +82,8 @@ docker-compose up --build
 |---------|------------------|----------|
 | System Admin | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@example.com`) | `ADMIN_PASSWORD` (default `admin`) |
 
+Browser password managers may warn that `admin` appears in breach lists; that warning is unrelated to OpenCASE auth. After email/password sign-in the app should leave `#/login` automatically once the session is established.
+
 Identity is handled in-process by **Better Auth** (SQLite at `data/auth.sqlite`). There is no separate identity console.
 
 ---
