@@ -16,7 +16,7 @@ COPY . .
 # Expose Vite dev server port
 EXPOSE 5173
 
-# Run Vite dev server
-# --host 0.0.0.0 allows access from outside container
-# --strictPort ensures it fails if port is unavailable
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+# Re-run npm install on start so the persistent editor_node_modules volume
+# picks up dependency changes (e.g. better-auth) without requiring `down -v`.
+# --host 0.0.0.0 allows access from outside the container.
+CMD ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0 --strictPort"]

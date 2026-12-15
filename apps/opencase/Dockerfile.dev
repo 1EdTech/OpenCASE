@@ -21,5 +21,6 @@ COPY schemas ./schemas
 
 EXPOSE 8080
 
-# Run in dev mode with ts-node-dev (auto-restart on file changes)
-CMD ["npm", "run", "dev"]
+# Re-run npm install on start so a persistent node_modules volume (if used)
+# picks up dependency changes without requiring `docker compose down -v`.
+CMD ["sh", "-c", "npm install && npm run dev"]

@@ -37,6 +37,14 @@ First time or after changing dependencies:
 docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
+The Editor keeps `node_modules` in the Docker volume `editor_node_modules`. Dev containers run `npm install` on start so new packages (e.g. `better-auth`) land in that volume. If Vite still cannot resolve a dependency after a pull, reset the volume once:
+
+```bash
+docker compose down
+docker volume rm opencase_editor_node_modules
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
 ## Production Mode
 
 For production-like builds (no hot-reload):
