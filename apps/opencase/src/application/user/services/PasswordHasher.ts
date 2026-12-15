@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcrypt'
 
 export interface PasswordHasher {
@@ -41,7 +42,7 @@ export class BcryptPasswordHasher implements PasswordHasher {
 
   generateSecurePassword(length: number = 16): string {
     const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*'
-    const randomValues = require('crypto').randomBytes(length)
+    const randomValues = randomBytes(length)
     let password = ''
 
     for (let i = 0; i < length; i++) {

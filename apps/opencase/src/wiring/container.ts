@@ -332,11 +332,13 @@ export async function buildContainer (): Promise<Container> {
     caseResource: config.authCaseResource,
     trustedOrigins: config.authTrustedOrigins,
     extraTrustedOrigins: async () => {
-      if (!authDirectoryRef) return []
+      // Must not touch auth.$context while Better Auth is still initializing
+      // (bootstrap's first $context await would otherwise deadlock here).
+      if (!authDirectoryRef?.isBootstrapped()) return []
       return await authDirectoryRef.listRegisteredSsoIssuerOrigins()
     },
     resolveMemberRole: async (userId, organizationId) => {
-      if (!authDirectoryRef) return null
+      if (!authDirectoryRef?.isBootstrapped()) return null
       return await authDirectoryRef.resolveMemberRole(userId, organizationId)
     },
     sendResetPassword: config.smtpHost

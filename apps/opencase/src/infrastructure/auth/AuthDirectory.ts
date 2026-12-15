@@ -54,6 +54,11 @@ export class AuthDirectory {
     return this.auth
   }
 
+  /** True after migrations (and optional system-admin seed) finish. */
+  isBootstrapped (): boolean {
+    return this.bootstrapped
+  }
+
   async resolveMemberRole (userId: string, organizationId: string): Promise<MemberRole | null> {
     const ctx = await this.auth.$context
     const member = await ctx.adapter.findOne<{ role?: string }>({

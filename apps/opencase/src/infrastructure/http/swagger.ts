@@ -1,11 +1,8 @@
 import path from 'node:path'
+import swaggerJSDoc from 'swagger-jsdoc'
 import { OpenAPISpecGenerator } from './OpenAPISpecGenerator.js'
 
 export type SwaggerCaseVersion = '1.0' | '1.1'
-
-// swagger-jsdoc may not ship perfect TS types in all environments; keep the integration loose.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const swaggerJSDoc = require('swagger-jsdoc') as (opts: any) => any
 
 export function generateOpenApiFromJSDoc (opts: { baseUrl: string, caseVersion: SwaggerCaseVersion, version: string }): any {
   const { baseUrl, caseVersion, version } = opts
@@ -39,13 +36,14 @@ export function generateOpenApiFromJSDoc (opts: { baseUrl: string, caseVersion: 
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
-          description: 'JWT token obtained from an external OIDC provider (e.g., Keycloak)'
+          description: 'JWT access token from Better Auth (OAuth client credentials or session exchange)'
         }
       }
     }
   }
 
-  const spec = swaggerJSDoc({ definition, apis })
+  // swagger-jsdoc typings treat the document as a bare object; keep mutation loose.
+  const spec = swaggerJSDoc({ definition, apis }) as Record<string, any>
 
   // Reuse the existing schema/component generation so we don't have to duplicate CASE schema definitions in JSDoc.
   // This keeps swagger-jsdoc focused on "what routes exist" while schemas remain centralized.
