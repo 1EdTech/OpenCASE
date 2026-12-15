@@ -74,6 +74,14 @@ export function createAuth (opts: CreateAuthOptions) {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
     },
+    account: {
+      accountLinking: {
+        enabled: true,
+        // Local password users (and bootstrap admin) are emailVerified=true;
+        // still allow linking when a prior JIT user was created unverified.
+        requireLocalEmailVerified: false,
+      },
+    },
     disabledPaths: ['/token'],
     plugins: [
       bearer(),
@@ -151,8 +159,33 @@ export function createAuth (opts: CreateAuthOptions) {
           (session as { activeOrganizationId?: string } | null)?.activeOrganizationId ?? undefined,
       }),
       sso({
+        // Domain verification is off so Auth0 / campus IdPs work without DNS TXT.
+        // Without a verified domain, Better Auth will not email-link SSO to an
+        // existing user unless resolveUser (or trustEmailVerified) allows it —
+        // which is exactly the recreate-provider / password-user case.
         domainVerification: { enabled: false },
+        // Tenant admins register IdPs; trust the IdP email_verified claim for linking.
+        trustEmailVerified: true,
         providersLimit: async () => 50,
+        /**
+         * When the IdP email already belongs to a local user (password bootstrap
+         * or a previous SSO providerId), explicitly link instead of failing with
+         * `error=account not linked`.
+         */
+        resolveUser: async (input, { database }) => {
+          const emailRaw = input.providerUser?.email
+          const email = typeof emailRaw === 'string' ? emailRaw.toLowerCase().trim() : ''
+          if (!email) return { action: 'continue' }
+
+          const existing = await database.findOne<{ id: string }>({
+            model: 'user',
+            where: [{ field: 'email', value: email }],
+          })
+          if (existing?.id) {
+            return { action: 'link', userId: existing.id, profile: 'preserve' }
+          }
+          return { action: 'continue' }
+        },
         // Admins of an organization may register/update providers for that org.
         // Cross-tenant mutations are blocked in AuthDirectory / SSO controllers.
       }),

@@ -4,6 +4,11 @@ import { getAppConfig } from '@/app/config'
 import { Button } from '@/ui/shared/components/ui/button'
 import { Input } from '@/ui/shared/components/ui/input'
 import { Label } from '@/ui/shared/components/ui/label'
+import {
+  clearAuthErrorFromLocation,
+  formatSsoCallbackError,
+  readAuthErrorFromLocation,
+} from '@/ui/auth/ssoCallbackErrors'
 
 type SsoLoginOption = {
   providerId: string
@@ -39,7 +44,12 @@ export default function LoginScreen () {
   const { status, error, signIn, signInSso } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [signInError, setSignInError] = useState<string | null>(null)
+  // Initialize from ?error=… before effects so we do not auto-restart SSO.
+  const [signInError, setSignInError] = useState<string | null>(() => {
+    const msg = formatSsoCallbackError(readAuthErrorFromLocation())
+    if (msg) clearAuthErrorFromLocation()
+    return msg
+  })
   const [ssoStarted, setSsoStarted] = useState(false)
   const [ssoProviders, setSsoProviders] = useState<SsoLoginOption[]>([])
   const [ssoLoading, setSsoLoading] = useState(true)
@@ -79,10 +89,12 @@ export default function LoginScreen () {
   }, [signInSso])
 
   useEffect(() => {
+    // Do not auto-start SSO when returning from a failed callback (?error=…).
+    if (signInError) return
     const providerId = readProviderIdFromLocation()
     if (!providerId || ssoStarted) return
     startSso(providerId)
-  }, [startSso, ssoStarted])
+  }, [startSso, ssoStarted, signInError])
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault()

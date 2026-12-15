@@ -68,6 +68,7 @@ Requires `case.owner` or `case.admin` (tenant **admin** or **system-admin**). Cr
 
 ## Notes
 
-- Deleting a provider removes the SSO configuration; it does not automatically revoke sessions already issued through that IdP.
+- Deleting a provider removes the SSO configuration and linked `account` rows for that `providerId`; it does not revoke sessions already issued through that IdP.
+- Recreating a provider (same or new `providerId`) for an email that already exists locally (password user or prior SSO) **links** the new IdP identity to that user. If you see `error=account not linked` on the login URL, rebuild/restart OpenCASE so linking is enabled, then try again.
 - Password change is hidden for federated (SSO-only) accounts.
 - There is no Keycloak Admin Console step and no realm-wide broker.
