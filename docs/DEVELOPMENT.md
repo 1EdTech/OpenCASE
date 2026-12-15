@@ -121,7 +121,23 @@ See `docs/env.example` for available environment variables. Copy it to `.env` to
 cp docs/env.example .env
 ```
 
-The `.env` file is the single source of truth — `docker-compose.yml` reads all configurable values from it.
+The template defaults to HTTP on port 3000 (`TRAEFIK_CONFIG=traefik/traefik-http.yml`). The `.env` file is the single source of truth — `docker-compose.yml` reads all configurable values from it.
+
+If you already have a `.env` from an older checkout that still has the **HTTPS** block active, Traefik will not listen on `:3000` and `http://localhost:3000` will fail. Switch to the HTTP block (or delete `.env` and recopy the template), then recreate:
+
+```bash
+docker compose down
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+### Traefik "404 page not found"
+
+That response means Traefik has no matching router (not an Editor SPA miss). Check:
+
+1. `.env` uses the HTTP block and `OPENCASE_HOSTNAME=localhost` (or browse the hostname you set).
+2. `docker compose ps` shows `traefik`, `editor`, and `opencase` running.
+3. Traefik dashboard at http://localhost:8080 lists the `editor` and `opencase-*` routers.
+4. Compose project network is `opencase_opencasenet` (`docker compose` project name is pinned to `opencase` in `docker-compose.yml`).
 
 ---
 

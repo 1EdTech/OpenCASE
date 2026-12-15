@@ -29,7 +29,7 @@ Copy the environment template and edit it:
 cp docs/env.example .env
 ```
 
-Set three values in `.env`:
+The template defaults to **HTTP / localhost** (port 3000). For a public HTTPS deploy, comment out the HTTP block at the top of `.env`, uncomment the HTTPS block, then set:
 
 | Variable | Purpose | Example |
 |----------|---------|---------|
@@ -37,9 +37,7 @@ Set three values in `.env`:
 | `ADMIN_PASSWORD` | Shared admin password for all services | a strong password |
 | `ACME_EMAIL` | Email for Let's Encrypt certificate alerts | `you@example.com` |
 
-The `.env` file defaults to HTTPS mode. All service URLs are constructed automatically from these variables — no other changes are needed.
-
-> **Local / HTTP-only mode:** To run without TLS (e.g. on `localhost`), comment out the HTTPS block at the top of `.env` and uncomment the HTTP block. See the comments in the file for details.
+All service URLs are constructed automatically from these variables — no other changes are needed.
 
 ---
 

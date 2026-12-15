@@ -1,5 +1,9 @@
 version: "3.9"
 
+# Pin the Compose project name so Traefik always sees network `opencase_opencasenet`
+# (matches traefik/*.yml). Without this, a different folder name breaks all routes → 404.
+name: opencase
+
 services:
   # =============================================================================
   # Traefik - Reverse Proxy
@@ -80,28 +84,29 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"
-      # Route /api/auth/* to OpenCASE (Better Auth)
-      - "traefik.http.routers.opencase-auth.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/api/auth`)"
+      # Host matches configured name plus local loopback (avoids Traefik 404 when
+      # browsing http://127.0.0.1:3000 or when Host header differs slightly).
+      - "traefik.http.routers.opencase-auth.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/api/auth`)"
       - "traefik.http.routers.opencase-auth.entrypoints=web"
       - "traefik.http.routers.opencase-auth.priority=100"
       - "traefik.http.routers.opencase-auth.service=opencase"
       # Route /ims/* to OpenCASE (CASE API)
-      - "traefik.http.routers.opencase-ims.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/ims`)"
+      - "traefik.http.routers.opencase-ims.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/ims`)"
       - "traefik.http.routers.opencase-ims.entrypoints=web"
       - "traefik.http.routers.opencase-ims.priority=100"
       - "traefik.http.routers.opencase-ims.service=opencase"
       # Route /management/* to OpenCASE
-      - "traefik.http.routers.opencase-management.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/management`)"
+      - "traefik.http.routers.opencase-management.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/management`)"
       - "traefik.http.routers.opencase-management.entrypoints=web"
       - "traefik.http.routers.opencase-management.priority=100"
       - "traefik.http.routers.opencase-management.service=opencase"
       # Route /health to OpenCASE
-      - "traefik.http.routers.opencase-health.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && Path(`/health`)"
+      - "traefik.http.routers.opencase-health.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && Path(`/health`)"
       - "traefik.http.routers.opencase-health.entrypoints=web"
       - "traefik.http.routers.opencase-health.priority=100"
       - "traefik.http.routers.opencase-health.service=opencase"
       # Route /.well-known/* to OpenCASE (OAuth discovery, if published)
-      - "traefik.http.routers.opencase-wellknown.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/.well-known`)"
+      - "traefik.http.routers.opencase-wellknown.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/.well-known`)"
       - "traefik.http.routers.opencase-wellknown.entrypoints=web"
       - "traefik.http.routers.opencase-wellknown.priority=100"
       - "traefik.http.routers.opencase-wellknown.service=opencase"
@@ -135,7 +140,7 @@ services:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"
       # Catch-all route for editor (lowest priority)
-      - "traefik.http.routers.editor.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/`)"
+      - "traefik.http.routers.editor.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/`)"
       - "traefik.http.routers.editor.entrypoints=web"
       - "traefik.http.routers.editor.priority=1"
       - "traefik.http.routers.editor.service=editor"
