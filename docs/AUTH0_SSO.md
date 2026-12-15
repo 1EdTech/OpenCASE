@@ -42,8 +42,10 @@ flowchart LR
    - **issuer**: `https://YOUR_TENANT.auth0.com/`
    - **domain**: email domain(s) this IdP covers (e.g. `example.com`)
    - **clientId** / **clientSecret**: from Auth0
-   - Prefer filling **authorization**, **token**, and **jwks** endpoints explicitly so a new issuer does not require an environment change.
+   - Prefer filling **authorization**, **token**, and **jwks** endpoints explicitly (Auth0: `/authorize`, `/oauth/token`, `/.well-known/jwks.json`). If you omit them, OpenCASE runs OIDC discovery and temporarily trusts the issuer origin for that registration.
 4. Copy the returned **redirectURI** into Auth0 if you have not already.
+
+If discovery still fails with “Untrusted OIDC discovery URL”, add the Auth0 origin to `AUTH_TRUSTED_ORIGINS` in `.env` (comma-separated), e.g. `http://localhost:3000,https://YOUR_TENANT.us.auth0.com`, then restart.
 
 ## Step 3 — Sign in
 

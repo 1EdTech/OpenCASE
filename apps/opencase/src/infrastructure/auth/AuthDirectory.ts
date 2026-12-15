@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { AuthInstance } from './createAuth.js'
 import { roleFromOrgMemberRole } from './createAuth.js'
+import { originFromIssuerUrl, trustSsoIssuerOrigin } from './ssoTrustedOrigins.js'
 import {
   isMemberRole,
   scopesForMemberRole,
@@ -390,31 +391,47 @@ export class AuthDirectory {
     headers: HeadersInit
   }): Promise<{ providerId: string, redirectURI: string }> {
     const org = await this.requireOrganizationBySlug(opts.tenantId)
-    const result = await this.auth.api.registerSSOProvider({
-      body: {
-        providerId: opts.providerId,
-        issuer: opts.issuer,
-        domain: opts.domain,
-        organizationId: org.id,
-        oidcConfig: {
-          clientId: opts.clientId,
-          clientSecret: opts.clientSecret,
-          ...(opts.authorizationEndpoint && opts.tokenEndpoint
-            ? {
-                authorizationEndpoint: opts.authorizationEndpoint,
-                tokenEndpoint: opts.tokenEndpoint,
-                jwksEndpoint: opts.jwksEndpoint,
-                userInfoEndpoint: opts.userInfoEndpoint,
-                skipDiscovery: true,
-              }
-            : {}),
+    // Better Auth refuses OIDC discovery unless the issuer origin is in
+    // trustedOrigins. Direct auth.api.* calls use the context snapshot (not the
+    // async trustedOrigins callback), so mutate the live array as well as the
+    // pending set used by HTTP handlers.
+    const releaseTrust = trustSsoIssuerOrigin(opts.issuer)
+    try {
+      const ctx = await this.auth.$context
+      const issuerOrigin = originFromIssuerUrl(opts.issuer)
+      if (issuerOrigin && !ctx.trustedOrigins.includes(issuerOrigin)) {
+        ctx.trustedOrigins.push(issuerOrigin)
+      }
+
+      const hasExplicitEndpoints = Boolean(opts.authorizationEndpoint && opts.tokenEndpoint)
+      const result = await this.auth.api.registerSSOProvider({
+        body: {
+          providerId: opts.providerId,
+          issuer: opts.issuer,
+          domain: opts.domain,
+          organizationId: org.id,
+          oidcConfig: {
+            clientId: opts.clientId,
+            clientSecret: opts.clientSecret,
+            ...(hasExplicitEndpoints
+              ? {
+                  authorizationEndpoint: opts.authorizationEndpoint,
+                  tokenEndpoint: opts.tokenEndpoint,
+                  jwksEndpoint: opts.jwksEndpoint,
+                  userInfoEndpoint: opts.userInfoEndpoint,
+                  skipDiscovery: true,
+                }
+              : {}),
+          },
         },
-      },
-      headers: opts.headers as Headers,
-    })
-    return {
-      providerId: (result as any)?.providerId ?? opts.providerId,
-      redirectURI: (result as any)?.redirectURI ?? `${(await this.auth.$context).options.baseURL}/api/auth/sso/callback/${opts.providerId}`,
+        headers: opts.headers as Headers,
+      })
+      return {
+        providerId: (result as any)?.providerId ?? opts.providerId,
+        redirectURI: (result as any)?.redirectURI ?? `${ctx.options.baseURL}/api/auth/sso/callback/${opts.providerId}`,
+      }
+    } finally {
+      releaseTrust()
     }
   }
 

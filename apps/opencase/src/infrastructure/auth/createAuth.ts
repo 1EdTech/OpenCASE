@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { accessControl, organizationRoles } from './accessControl.js'
 import { scopesForMemberRole, type MemberRole, parseStoredOrgMemberRole } from '../../domain/user/memberRoles.js'
+import { listPendingSsoTrustedOrigins } from './ssoTrustedOrigins.js'
 import { logger } from '../logging/Logger.js'
 
 export interface CreateAuthOptions {
@@ -44,6 +45,8 @@ export function createAuth (opts: CreateAuthOptions) {
     database: db,
     trustedOrigins: async (request) => {
       const origins = new Set(opts.trustedOrigins)
+      // Issuers mid-registration (not yet in SQLite) + already-registered IdPs.
+      for (const o of listPendingSsoTrustedOrigins()) origins.add(o)
       if (opts.extraTrustedOrigins) {
         try {
           for (const o of await opts.extraTrustedOrigins()) origins.add(o)
