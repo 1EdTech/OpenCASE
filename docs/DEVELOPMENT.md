@@ -30,6 +30,8 @@ This enables:
 - **Editor**: Vite HMR — edit `apps/editor/src/*` for instant reload
 - **OpenCASE**: ts-node-dev — edit `apps/opencase/src/*` for auto-restart
 
+Both OpenCASE Dockerfiles (`Dockerfile` and `Dockerfile.dev`) install Alpine packages `python3`, `make`, and `g++` so native modules (`better-sqlite3`, `bcrypt`) can compile during `npm install`.
+
 First time or after changing dependencies:
 ```bash
 docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build
