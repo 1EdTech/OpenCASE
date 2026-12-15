@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { LinkDataHelper, UrnCaseUriHelper } from '../../../domain/case/value-objects/LinkData'
+import { type LinkData, LinkDataHelper, UrnCaseUriHelper } from '../../../domain/case/value-objects/LinkData'
+import { DEFAULT_LICENSES } from '../../../domain/case/seed/defaultLicenses'
+import { DEFAULT_ASSOCIATION_GROUPINGS, DEFAULT_CONCEPTS, DEFAULT_ITEM_TYPES, DEFAULT_SUBJECTS } from '../../../domain/case/seed/defaultDefinitions'
 
 export interface RawComparableBundle {
   CFDocument: any
@@ -9,6 +11,23 @@ export interface RawComparableBundle {
   CFRubrics?: any[]
   CFDefinitions?: any
 }
+
+type DefinitionCategory = 'CFLicenses' | 'CFItemTypes' | 'CFSubjects' | 'CFConcepts' | 'CFAssociationGroupings'
+
+/** OpenCASE's own definitions have the same identifiers on every OpenCASE server, so a fork keeps them. */
+const SEED_DEFINITION_IDS = new Set(
+  [...DEFAULT_LICENSES, ...DEFAULT_ITEM_TYPES, ...DEFAULT_SUBJECTS, ...DEFAULT_CONCEPTS, ...DEFAULT_ASSOCIATION_GROUPINGS].map(d => d.identifier)
+)
+
+/** The fields besides identifier, uri, title and lastChangeDateTime that the CASE 1.1 schema requires on each definition. */
+const REQUIRED_DEFINITION_FIELDS: Record<DefinitionCategory, (title: string) => Record<string, string>> = {
+  CFLicenses: title => ({ licenseText: title }),
+  CFItemTypes: title => ({ description: title, hierarchyCode: '1' }),
+  CFSubjects: () => ({ hierarchyCode: '1' }),
+  CFConcepts: () => ({ hierarchyCode: '1' }),
+  CFAssociationGroupings: () => ({})
+}
+const DEFINITION_CATEGORIES = Object.keys(REQUIRED_DEFINITION_FIELDS) as DefinitionCategory[]
 
 function basePath (caseVersion: CaseVersion): string {
   return caseVersion === '1.1' ? '/ims/case/v1p1' : '/ims/case/v1p0'
@@ -103,14 +122,11 @@ export function stripNonDataFields (bundle: RawComparableBundle): RawComparableB
  * `{ preserveUris: true }` (it's already fully local and self-consistent, so
  * no further URI rebasing should run against it).
  *
- * Reference URIs (licenseURI, CFItemTypeURI, subjectURI, conceptKeywordsURI,
- * CFAssociationGroupingURI) keep their identifier — they point at shared
- * per-tenant catalog entries, not this framework's own identity, and forking
- * mints no new identifier for them — but their `uri` is rebased onto this
- * instance (via the same `LinkDataHelper.rebaseLinkData` used for ordinary,
- * never-mirrored documents), since the referenced definition was copied into
- * this tenant's local catalog at import time and a fork is meant to be a
- * fully independent local copy, no longer pointing back at the source host.
+ * Each definition (CFDefinitions entries, and the licenseURI, CFItemTypeURI,
+ * subjectURI, conceptKeywordsURI and CFAssociationGroupingURI references to
+ * them) also gets a new identifier and a local URI, except OpenCASE's own seed
+ * definitions, which only get a local URI. A definition that is referenced but
+ * not in CFDefinitions is added to it, so that its local URI resolves.
  *
  * Association references to nodes in other frameworks are left unchanged.
  *
@@ -138,6 +154,21 @@ export function mintForkedIdentifiers (
       ? UrnCaseUriHelper.parseUrnCaseUri(entity.uri)?.identifier
       : undefined)
 
+  // Old definition identifier -> its local link, by category.
+  const definitionLinks = new Map(DEFINITION_CATEGORIES.map(c => [c, new Map<string, LinkData>()]))
+  const definitionLink = (link: any, category: DefinitionCategory): LinkData | undefined => {
+    const rebased = LinkDataHelper.rebaseLinkData(link, caseVersion, category)
+    if (!rebased || SEED_DEFINITION_IDS.has(rebased.identifier)) return rebased
+    const links = definitionLinks.get(category)!
+    let local = links.get(rebased.identifier)
+    if (!local) {
+      const newId = randomUUID()
+      local = { title: rebased.title, identifier: newId, uri: `${base}/${category}/${newId}` }
+      links.set(rebased.identifier, local)
+    }
+    return { ...local, title: rebased.title }
+  }
+
   const oldDocId = sourceIdentifier(cloned.CFDocument)
   const newDocId = randomUUID()
   if (oldDocId) nodeIdMap.set(oldDocId, newDocId)
@@ -149,10 +180,10 @@ export function mintForkedIdentifiers (
   const newDocTitle = cloned.CFDocument.title ?? 'Document'
 
   if (cloned.CFDocument.licenseURI) {
-    cloned.CFDocument.licenseURI = LinkDataHelper.rebaseLinkData(cloned.CFDocument.licenseURI, caseVersion, 'CFLicenses')
+    cloned.CFDocument.licenseURI = definitionLink(cloned.CFDocument.licenseURI, 'CFLicenses')
   }
   if (Array.isArray(cloned.CFDocument.subjectURI)) {
-    cloned.CFDocument.subjectURI = cloned.CFDocument.subjectURI.map((s: any) => LinkDataHelper.rebaseLinkData(s, caseVersion, 'CFSubjects'))
+    cloned.CFDocument.subjectURI = cloned.CFDocument.subjectURI.map((s: any) => definitionLink(s, 'CFSubjects'))
   }
 
   for (const item of cloned.CFItems ?? []) {
@@ -167,16 +198,16 @@ export function mintForkedIdentifiers (
     item.uri = `${base}/CFItems/${newItemId}`
     item.CFDocumentURI = { title: newDocTitle, identifier: newDocId, uri: newDocUri }
     if (item.CFItemTypeURI) {
-      item.CFItemTypeURI = LinkDataHelper.rebaseLinkData(item.CFItemTypeURI, caseVersion, 'CFItemTypes')
+      item.CFItemTypeURI = definitionLink(item.CFItemTypeURI, 'CFItemTypes')
     }
     if (item.conceptKeywordsURI) {
-      item.conceptKeywordsURI = LinkDataHelper.rebaseLinkData(item.conceptKeywordsURI, caseVersion, 'CFConcepts')
+      item.conceptKeywordsURI = definitionLink(item.conceptKeywordsURI, 'CFConcepts')
     }
     if (item.licenseURI) {
-      item.licenseURI = LinkDataHelper.rebaseLinkData(item.licenseURI, caseVersion, 'CFLicenses')
+      item.licenseURI = definitionLink(item.licenseURI, 'CFLicenses')
     }
     if (Array.isArray(item.subjectURI)) {
-      item.subjectURI = item.subjectURI.map((s: any) => LinkDataHelper.rebaseLinkData(s, caseVersion, 'CFSubjects'))
+      item.subjectURI = item.subjectURI.map((s: any) => definitionLink(s, 'CFSubjects'))
     }
   }
 
@@ -204,7 +235,7 @@ export function mintForkedIdentifiers (
     assoc.originNodeURI = resolveNode(assoc.originNodeURI, `association '${oldAssocId ?? newAssocId}' originNodeURI`)
     assoc.destinationNodeURI = resolveNode(assoc.destinationNodeURI, `association '${oldAssocId ?? newAssocId}' destinationNodeURI`)
     if (assoc.CFAssociationGroupingURI) {
-      assoc.CFAssociationGroupingURI = LinkDataHelper.rebaseLinkData(assoc.CFAssociationGroupingURI, caseVersion, 'CFAssociationGroupings')
+      assoc.CFAssociationGroupingURI = definitionLink(assoc.CFAssociationGroupingURI, 'CFAssociationGroupings')
     }
   }
 
@@ -242,6 +273,23 @@ export function mintForkedIdentifiers (
       }
     }
   }
+
+  const definitions: any = cloned.CFDefinitions ?? {}
+  for (const category of DEFINITION_CATEGORIES) {
+    // Entries that are not objects are dropped, as sanitizeCFDefinitions does.
+    const entries: any[] = Array.isArray(definitions[category]) ? definitions[category].filter((e: unknown) => e && typeof e === 'object') : []
+    for (const entry of entries) {
+      const link = definitionLink(entry, category)
+      if (link) Object.assign(entry, { identifier: link.identifier, uri: link.uri })
+    }
+    const present = new Set(entries.map(e => e.identifier))
+    for (const link of definitionLinks.get(category)!.values()) {
+      if (present.has(link.identifier)) continue
+      entries.push({ ...link, lastChangeDateTime: new Date().toISOString(), ...REQUIRED_DEFINITION_FIELDS[category](link.title) })
+    }
+    if (entries.length > 0) definitions[category] = entries
+  }
+  if (Object.keys(definitions).length > 0) cloned.CFDefinitions = definitions
 
   return { bundle: cloned, forkedIdentifiers: Object.fromEntries(nodeIdMap) }
 }

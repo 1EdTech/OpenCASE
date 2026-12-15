@@ -217,7 +217,7 @@ export class CreateFramework {
     const packageExtensions = payload.extensions !== undefined ? payload.extensions : storedPkg?.extensions
     // Same for the extensions on the CFDefinitions object itself.
     const storedDefinitionsExtensions = storedPkg?.definitions?.extensions
-    const definitionsPayload = payload.CFDefinitions?.extensions === undefined && storedDefinitionsExtensions
+    let definitionsPayload = payload.CFDefinitions?.extensions === undefined && storedDefinitionsExtensions
       ? { ...(payload.CFDefinitions ?? {}), extensions: storedDefinitionsExtensions }
       : payload.CFDefinitions
 
@@ -252,11 +252,11 @@ export class CreateFramework {
 
         if (dataChanged && getOpenCaseIsModifiedFromSource(existingMeta) === false) {
           // Fork event: mint fresh local identifiers for the document,
-          // items, associations, and rubrics. The document's storage
+          // items, associations, rubrics, and definitions. The document's storage
           // location doesn't change — it keeps living under its pre-fork
           // storage key even though its own identifier just changed.
           const { bundle: minted, forkedIdentifiers: mintedIdentifiers } = mintForkedIdentifiers(
-            { CFDocument: cfDocPayload, CFItems: cfItemsPayload, CFAssociations: cfAssociationsPayload, CFRubrics: cfRubricsPayload },
+            { CFDocument: cfDocPayload, CFItems: cfItemsPayload, CFAssociations: cfAssociationsPayload, CFRubrics: cfRubricsPayload, CFDefinitions: definitionsPayload },
             tenantId,
             caseVersion
           )
@@ -264,6 +264,7 @@ export class CreateFramework {
           cfItemsPayload = minted.CFItems ?? []
           cfAssociationsPayload = minted.CFAssociations ?? []
           cfRubricsPayload = minted.CFRubrics ?? []
+          definitionsPayload = minted.CFDefinitions
           preserveUris = { preserveUris: true }
           forked = true
           forkedIdentifiers = mintedIdentifiers

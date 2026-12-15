@@ -127,7 +127,7 @@ describe.each(['1.0', '1.1'] as CaseVersion[])('ImportFramework — local copy o
     for (const assoc of pkg.CFAssociations) expect(assoc.uri).toBe(`${local}/CFAssociations/${assoc.identifier}`)
     const rubric = pkg.CFRubrics[0]
     expect(rubric.uri).toBe(`${local}/CFRubrics/${rubric.identifier}`)
-    for (const owned of ['CFDocuments', 'CFItems', 'CFAssociations', 'CFRubrics', 'CFRubricCriteria', 'CFRubricCriterionLevels']) {
+    for (const owned of ['CFDocuments', 'CFItems', 'CFAssociations', 'CFRubrics', 'CFRubricCriteria', 'CFRubricCriterionLevels', 'CFLicenses', 'CFItemTypes']) {
       expect(JSON.stringify(pkg)).not.toContain(`${source}/${owned}/`)
     }
 
@@ -147,9 +147,13 @@ describe.each(['1.0', '1.1'] as CaseVersion[])('ImportFramework — local copy o
     expect(criterion.CFItemURI.identifier).toBe(a.identifier)
     expect(criterion.CFRubricCriterionLevels[0].identifier).not.toBe('level-1')
 
-    // Shared definitions keep their identifiers.
-    expect(a.CFItemTypeURI.identifier).toBe('type-1')
-    expect(pkg.CFDocument.licenseURI.identifier).toBe('lic-1')
+    // Definitions get new identities, and the references follow them.
+    const [itemType] = pkg.CFDefinitions.CFItemTypes
+    const [license] = pkg.CFDefinitions.CFLicenses
+    expect([itemType.identifier, license.identifier]).not.toContain('type-1')
+    expect([itemType.identifier, license.identifier]).not.toContain('lic-1')
+    expect(a.CFItemTypeURI).toMatchObject({ identifier: itemType.identifier, uri: `${local}/CFItemTypes/${itemType.identifier}` })
+    expect(pkg.CFDocument.licenseURI).toMatchObject({ identifier: license.identifier, uri: `${local}/CFLicenses/${license.identifier}` })
   })
 
   it('serves the copy through local endpoints, with a local CFPackageURI and the source kept as provenance', async () => {
