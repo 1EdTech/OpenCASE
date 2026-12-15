@@ -55,6 +55,32 @@ export function isMemberRole (value: unknown): value is MemberRole {
   return value === 'viewer' || value === 'author' || value === 'admin' || value === 'system-admin'
 }
 
+/**
+ * Better Auth's SSO plugin only treats organization roles `owner` and `admin` as
+ * allowed to register providers. Persist CASE `system-admin` as a comma-list that
+ * includes `owner` so SSO admin APIs accept the bootstrap user.
+ */
+export function toStoredOrgMemberRole (role: MemberRole): string {
+  if (role === 'system-admin') return 'owner,system-admin'
+  return role
+}
+
+/**
+ * Parse a Better Auth member.role value (possibly comma-separated) into the
+ * highest OpenCASE MemberRole.
+ */
+export function parseStoredOrgMemberRole (role: string | null | undefined): MemberRole | null {
+  if (!role) return null
+  if (isMemberRole(role)) return role
+  const parts = role.split(',').map((p) => p.trim()).filter(Boolean)
+  for (const candidate of ['system-admin', 'admin', 'author', 'viewer'] as const) {
+    if (parts.includes(candidate)) return candidate
+  }
+  // Bare Better Auth owner → treat as tenant admin for CASE scopes.
+  if (parts.includes('owner')) return 'admin'
+  return null
+}
+
 export function isManagedMembershipRole (name: string): boolean {
   return (TENANT_MEMBERSHIP_ROLES as readonly string[]).includes(name)
 }

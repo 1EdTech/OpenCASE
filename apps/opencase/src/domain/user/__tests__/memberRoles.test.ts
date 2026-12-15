@@ -2,7 +2,9 @@ import {
   memberRoleFromScopes,
   scopesForMemberRole,
   keycloakRolesForMemberRole,
-  isMemberRole
+  isMemberRole,
+  toStoredOrgMemberRole,
+  parseStoredOrgMemberRole,
 } from '../memberRoles.js'
 
 describe('memberRoles', () => {
@@ -35,5 +37,19 @@ describe('memberRoles', () => {
     expect(isMemberRole('viewer')).toBe(true)
     expect(isMemberRole('system-admin')).toBe(true)
     expect(isMemberRole('user')).toBe(false)
+  })
+
+  it('stores system-admin with Better Auth owner for SSO admin APIs', () => {
+    expect(toStoredOrgMemberRole('system-admin')).toBe('owner,system-admin')
+    expect(toStoredOrgMemberRole('admin')).toBe('admin')
+    expect(toStoredOrgMemberRole('author')).toBe('author')
+  })
+
+  it('parses comma-separated Better Auth member roles', () => {
+    expect(parseStoredOrgMemberRole('owner,system-admin')).toBe('system-admin')
+    expect(parseStoredOrgMemberRole('system-admin')).toBe('system-admin')
+    expect(parseStoredOrgMemberRole('owner')).toBe('admin')
+    expect(parseStoredOrgMemberRole('admin,author')).toBe('admin')
+    expect(parseStoredOrgMemberRole(null)).toBeNull()
   })
 })

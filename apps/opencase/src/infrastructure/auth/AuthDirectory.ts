@@ -4,6 +4,7 @@ import { roleFromOrgMemberRole } from './createAuth.js'
 import {
   isMemberRole,
   scopesForMemberRole,
+  toStoredOrgMemberRole,
   type MemberRole,
 } from '../../domain/user/memberRoles.js'
 import { logger } from '../logging/Logger.js'
@@ -605,6 +606,7 @@ export class AuthDirectory {
 
   private async setMemberRole (userId: string, organizationId: string, role: MemberRole): Promise<void> {
     const ctx = await this.auth.$context
+    const storedRole = toStoredOrgMemberRole(role)
     const existing = await ctx.adapter.findOne<{ id: string }>({
       model: 'member',
       where: [
@@ -616,17 +618,17 @@ export class AuthDirectory {
       await ctx.adapter.update({
         model: 'member',
         where: [{ field: 'id', value: existing.id }],
-        update: { role },
+        update: { role: storedRole },
       })
     } else {
       await ctx.adapter.create({
-      forceAllowId: true,
+        forceAllowId: true,
         model: 'member',
         data: {
           id: randomBytes(16).toString('hex'),
           organizationId,
           userId,
-          role,
+          role: storedRole,
           createdAt: new Date(),
         },
       })

@@ -53,5 +53,8 @@ describe('tokenScopes', () => {
     expect(scopesHaveSystemAdmin(['case.admin', 'system-admin'])).toBe(true)
     expect(scopesHaveSystemAdmin(['case.owner', 'admin'])).toBe(false)
     expect(scopesForRoleLabel('admin')).toEqual(['case.read', 'case.write', 'case.owner'])
+    expect(scopesForRoleLabel('owner,system-admin')).toEqual([
+      'case.read', 'case.write', 'case.owner', 'case.admin',
+    ])
   })
 })

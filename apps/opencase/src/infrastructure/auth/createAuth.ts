@@ -6,7 +6,7 @@ import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { accessControl, organizationRoles } from './accessControl.js'
-import { scopesForMemberRole, type MemberRole, isMemberRole } from '../../domain/user/memberRoles.js'
+import { scopesForMemberRole, type MemberRole, parseStoredOrgMemberRole } from '../../domain/user/memberRoles.js'
 import { logger } from '../logging/Logger.js'
 
 export interface CreateAuthOptions {
@@ -147,7 +147,5 @@ export function createAuth (opts: CreateAuthOptions) {
 }
 
 export function roleFromOrgMemberRole (role: string | null | undefined): MemberRole | null {
-  if (!role) return null
-  if (isMemberRole(role)) return role
-  return null
+  return parseStoredOrgMemberRole(role)
 }

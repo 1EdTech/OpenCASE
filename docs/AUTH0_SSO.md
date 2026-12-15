@@ -59,7 +59,9 @@ POST   /management/tenants/{tenantId}/sso/oidc
 DELETE /management/tenants/{tenantId}/sso/{providerId}
 ```
 
-Requires `case.owner` or `case.admin`. Cross-tenant edits are rejected: a provider is linked to one organization (tenant).
+Requires `case.owner` or `case.admin` (tenant **admin** or **system-admin**). Cross-tenant edits are rejected: a provider is linked to one organization (tenant).
+
+> **Note:** Better Auth’s SSO plugin only allows organization roles `owner` or `admin` to call its register API. OpenCASE stores `system-admin` membership as `owner,system-admin` so the bootstrap system admin can register providers. Restart OpenCASE after upgrading so bootstrap refreshes that membership row.
 
 ## Notes
 
