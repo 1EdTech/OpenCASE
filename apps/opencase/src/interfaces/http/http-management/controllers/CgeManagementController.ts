@@ -57,7 +57,10 @@ export class CgeManagementController {
       logger.info({ tenantId, sub: (req as any).user?.sub }, 'CGE credentials updated')
       return res.status(200).json(pub)
     } catch (error: any) {
-      return res.status(400).json({ error: error?.message || 'Failed to store credentials' })
+      const message = error?.message || 'Failed to store credentials'
+      const missingKey = /CGE_CREDENTIALS_ENCRYPTION_KEY/i.test(message)
+      logger.warn({ error: message, missingKey }, 'Failed to store CGE credentials')
+      return res.status(missingKey ? 503 : 400).json({ error: message })
     }
   }
 

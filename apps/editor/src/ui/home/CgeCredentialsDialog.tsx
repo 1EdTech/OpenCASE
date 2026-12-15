@@ -11,9 +11,10 @@ import {
 import { Input } from '@/ui/shared/components/ui/input'
 import { Label } from '@/ui/shared/components/ui/label'
 import type { CaseApiClient, CgeCredentialsPublic } from '@/infrastructure/caseApi/CaseApiClient'
+import { formatApiErrorMessage } from '@/infrastructure/caseApi/http'
 
 const DISCOVERY_PLACEHOLDER =
-  'https://caseglobal-preview.1edtech.org/auth/realms/caseglobal/.well-known/openid-configuration'
+  'https://alpha.demo.caseglobal.1edtech.org/auth/realms/caseglobal/.well-known/openid-configuration'
 
 export default function CgeCredentialsDialog({
   open,
@@ -49,7 +50,7 @@ export default function CgeCredentialsDialog({
         setDiscoveryUrl(result.discoveryUrl ?? '')
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(formatApiErrorMessage(e, 'Failed to load CASE Global credentials'))
     } finally {
       setLoading(false)
     }
@@ -98,7 +99,7 @@ export default function CgeCredentialsDialog({
       setDiscoveryUrl(result.discoveryUrl ?? discovery)
       setSuccess('CASE Global connection saved.')
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(formatApiErrorMessage(e, 'Failed to save CASE Global credentials'))
     } finally {
       setSaving(false)
     }
@@ -116,7 +117,7 @@ export default function CgeCredentialsDialog({
         setError(result.message || 'Credential test failed.')
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(formatApiErrorMessage(e, 'Credential test failed'))
     } finally {
       setTesting(false)
     }
@@ -140,7 +141,7 @@ export default function CgeCredentialsDialog({
       setConfirmDelete(false)
       setSuccess('CASE Global connection removed.')
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(formatApiErrorMessage(e, 'Failed to remove CASE Global credentials'))
     } finally {
       setDeleting(false)
     }

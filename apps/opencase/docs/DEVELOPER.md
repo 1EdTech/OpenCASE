@@ -438,7 +438,8 @@ Import body example: `{ "frameworkId": "...", "sourceUri": "https://publisher/..
 `CGE_TOKEN_URL` and `CGE_API_BASE_URL` are optional deployment-wide fallbacks
 for legacy tenant records that do not contain endpoint fields. New or updated
 connections must provide both URLs. Always set
-`CGE_CREDENTIALS_ENCRYPTION_KEY` before storing credentials.
+`CGE_CREDENTIALS_ENCRYPTION_KEY` before storing credentials
+(`docker compose` supplies a local default when the variable is unset).
 
 ---
 

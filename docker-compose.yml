@@ -73,7 +73,8 @@ services:
       - SSO_ORG_CLAIM=${SSO_ORG_CLAIM:-org_id}
       - CGE_TOKEN_URL=${CGE_TOKEN_URL:-}
       - CGE_API_BASE_URL=${CGE_API_BASE_URL:-}
-      - CGE_CREDENTIALS_ENCRYPTION_KEY=${CGE_CREDENTIALS_ENCRYPTION_KEY:-}
+      # Required to encrypt CASE Global client secrets at rest (local default for compose).
+      - CGE_CREDENTIALS_ENCRYPTION_KEY=${CGE_CREDENTIALS_ENCRYPTION_KEY:-dev-only-cge-credentials-encryption-key}
     restart: on-failure
     volumes:
       - ./apps/opencase/data:/app/data

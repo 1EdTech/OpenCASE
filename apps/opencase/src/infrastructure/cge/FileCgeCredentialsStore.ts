@@ -47,7 +47,9 @@ export class FileCgeCredentialsStore {
 
   private deriveKey (): Buffer {
     if (!this.encryptionKey) {
-      throw new Error('CGE_CREDENTIALS_ENCRYPTION_KEY is required to store CGE credentials')
+      throw new Error(
+        'CGE_CREDENTIALS_ENCRYPTION_KEY is required to store CGE credentials. Set it in the environment (docker compose provides a local default).',
+      )
     }
     // scrypt with fixed salt scoped to this app purpose
     return scryptSync(this.encryptionKey, 'opencase-cge-credentials', 32)
@@ -124,7 +126,9 @@ export class FileCgeCredentialsStore {
 
   async put (tenantId: string, input: CgeCredentialsInput): Promise<CgeCredentialsPublic> {
     if (!this.encryptionKey) {
-      throw new Error('CGE_CREDENTIALS_ENCRYPTION_KEY is required to store CGE credentials')
+      throw new Error(
+        'CGE_CREDENTIALS_ENCRYPTION_KEY is required to store CGE credentials. Set it in the environment (docker compose provides a local default).',
+      )
     }
 
     const discoveryUrl = input.discoveryUrl.trim()
