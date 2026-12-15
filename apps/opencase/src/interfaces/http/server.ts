@@ -42,9 +42,11 @@ export function createServer (container: Container): express.Express {
   app.use('/ims/case', optionalAuthMiddleware)
 
   // Public SSO login options (providerId / protocol / domain only — no secrets).
-  // Registered before /management auth so the login screen can render IdP buttons.
+  // Registered on /management (Traefik already routes that to OpenCASE) *before*
+  // the auth middleware so the unauthenticated login screen can list IdP buttons.
+  // Do not use a /public/... path — Vite treats /public as its static asset root.
   app.get(
-    '/public/tenants/:tenantId/sso/login-options',
+    '/management/tenants/:tenantId/sso/login-options',
     container.controllers.management.sso.listLoginOptions
   )
 

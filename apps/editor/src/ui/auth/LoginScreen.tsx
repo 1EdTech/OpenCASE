@@ -47,7 +47,7 @@ export default function LoginScreen () {
   useEffect(() => {
     const { opencaseBaseUrl, defaultTenantId } = getAppConfig()
     const base = opencaseBaseUrl.replace(/\/+$/, '')
-    const url = `${base}/public/tenants/${encodeURIComponent(defaultTenantId)}/sso/login-options`
+    const url = `${base}/management/tenants/${encodeURIComponent(defaultTenantId)}/sso/login-options`
     let cancelled = false
     setSsoLoading(true)
     void fetch(url, { credentials: 'include' })
