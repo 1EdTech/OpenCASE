@@ -3,7 +3,13 @@ import addFormatsImport from 'ajv-formats'
 import type { ValidateFunction } from 'ajv'
 
 // NodeNext ESM typings for ajv/ajv-formats are dual-package awkward; runtime default exports are constructors/functions.
-const Ajv = AjvImport as unknown as new (options?: object) => { addSchema: Function, compile: Function, errorsText: Function }
+type AjvInstance = {
+  addSchema: (schema: object, key?: string) => AjvInstance
+  compile: (schema: object) => ValidateFunction
+  errorsText: (errors?: unknown, options?: object) => string
+  errors?: unknown
+}
+const Ajv = AjvImport as unknown as new (options?: object) => AjvInstance
 const addFormats = addFormatsImport as unknown as <T>(ajv: T, options?: object) => T
 
 export class JsonSchemaValidator {
