@@ -27,7 +27,7 @@ describe('TenantsManagementController', () => {
       execute: jest.fn().mockResolvedValue({
         tenantId: 'new-tenant',
         adminAccount: {
-          email: 'admin@new-tenant.local',
+          email: 'admin@new-tenant.example.com',
           password: 'generated-password-123'
         }
       })
@@ -86,7 +86,7 @@ describe('TenantsManagementController', () => {
       mockCreateTenant.execute.mockResolvedValue({
         tenantId: 'new-tenant',
         adminAccount: {
-          email: 'admin@new-tenant.local',
+          email: 'admin@new-tenant.example.com',
           password: 'generated-password-123'
         }
       })
@@ -102,7 +102,7 @@ describe('TenantsManagementController', () => {
         status: 'created',
         tenantId: 'new-tenant',
         adminAccount: {
-          email: 'admin@new-tenant.local',
+          email: 'admin@new-tenant.example.com',
           password: 'generated-password-123'
         }
       })
@@ -140,7 +140,7 @@ describe('TenantsManagementController', () => {
         mockCreateTenant.execute.mockResolvedValue({
           tenantId,
           adminAccount: {
-            email: `admin@${tenantId}.local`,
+            email: `admin@${tenantId}.example.com`,
             password: 'generated-password-123'
           }
         })

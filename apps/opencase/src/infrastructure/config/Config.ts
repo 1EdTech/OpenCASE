@@ -122,7 +122,8 @@ export function loadConfig (): AppConfig {
     authTrustedOrigins: [...new Set(trusted)],
 
     authBootstrapSystemAdmin: (process.env.AUTH_BOOTSTRAP_SYSTEM_ADMIN ?? (isProduction ? 'false' : 'true')) === 'true',
-    authSystemAdminEmail: process.env.AUTH_SYSTEM_ADMIN_EMAIL ?? process.env.KEYCLOAK_SYSTEM_ADMIN_EMAIL ?? 'system-admin@local',
+    // Must be a dotted-domain address — HTML type=email and Better Auth reject `@local`.
+    authSystemAdminEmail: process.env.AUTH_SYSTEM_ADMIN_EMAIL ?? process.env.KEYCLOAK_SYSTEM_ADMIN_EMAIL ?? 'system-admin@example.com',
     authSystemAdminPassword: process.env.AUTH_SYSTEM_ADMIN_PASSWORD ?? process.env.KEYCLOAK_SYSTEM_ADMIN_PASSWORD ?? adminPassword,
 
     smtpHost: process.env.SMTP_HOST ?? (isProduction ? undefined : 'mailpit'),

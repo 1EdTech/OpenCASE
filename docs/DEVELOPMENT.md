@@ -80,7 +80,7 @@ docker-compose up --build
 
 | Service | Username / Email | Password |
 |---------|------------------|----------|
-| System Admin | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@local`) | `ADMIN_PASSWORD` (default `admin`) |
+| System Admin | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@example.com`) | `ADMIN_PASSWORD` (default `admin`) |
 
 Identity is handled in-process by **Better Auth** (SQLite at `data/auth.sqlite`). There is no separate identity console.
 

@@ -193,7 +193,7 @@ Tenants are **Better Auth organizations**; organization **slug = `tenantId`**. J
 | BETTER_AUTH_SECRET | Better Auth signing secret (≥32 chars) | (required in production) |
 | AUTH_DATABASE_PATH | Better Auth SQLite path | `data/auth.sqlite` |
 | AUTH_CASE_RESOURCE | JWT `aud` / OAuth `resource` for CASE API | `{publicBaseUrl}/ims/case` |
-| AUTH_SYSTEM_ADMIN_EMAIL | Bootstrap system admin email | `system-admin@local` |
+| AUTH_SYSTEM_ADMIN_EMAIL | Bootstrap system admin email | `system-admin@example.com` |
 | ADMIN_PASSWORD | Bootstrap admin password (and shared default) | `admin` |
 
 See `docs/env.example` for the full list (SMTP, trusted origins, CGE, SSO).
@@ -302,14 +302,14 @@ Content-Type: application/json
   "status": "created",
   "tenantId": "new-tenant-id",
   "adminAccount": {
-    "email": "admin@new-tenant-id.local",
+    "email": "admin@new-tenant-id.example.com",
     "password": "auto-generated-password"
   }
 }
 ```
 
 When a tenant is created, an admin account is automatically created with:
-- Email: `admin@{tenantId}.local`
+- Email: `admin@{tenantId}.example.com`
 - Auto-generated password (returned in response)
 - Role: `admin`
 - Scopes: `case.read`, `case.write`, `case.owner`

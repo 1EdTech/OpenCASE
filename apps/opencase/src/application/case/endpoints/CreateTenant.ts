@@ -110,7 +110,7 @@ export class CreateTenant {
     const result: CreateTenantResult = {
       tenantId: cmd.tenantId,
       adminAccount: adminAccount || {
-        email: `admin@${cmd.tenantId}.local`,
+        email: `admin@${cmd.tenantId}.example.com`,
         password: '' // should not happen when provisioner is configured
       }
     }

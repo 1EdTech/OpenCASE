@@ -71,7 +71,7 @@ A system admin account is created on first startup (Better Auth, SQLite at `data
 
 | Field | Value |
 |-------|-------|
-| Email | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@local`) |
+| Email | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@example.com`) |
 | Password | `ADMIN_PASSWORD` from `.env` (or `AUTH_SYSTEM_ADMIN_PASSWORD` if set) |
 
 Sign in at the Editor UI to start creating frameworks.

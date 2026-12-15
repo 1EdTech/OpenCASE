@@ -60,7 +60,7 @@ services:
       - AUTH_TRUSTED_ORIGINS=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
       # Bootstrap system admin
       - AUTH_BOOTSTRAP_SYSTEM_ADMIN=${AUTH_BOOTSTRAP_SYSTEM_ADMIN:-true}
-      - AUTH_SYSTEM_ADMIN_EMAIL=${AUTH_SYSTEM_ADMIN_EMAIL:-system-admin@local}
+      - AUTH_SYSTEM_ADMIN_EMAIL=${AUTH_SYSTEM_ADMIN_EMAIL:-system-admin@example.com}
       - AUTH_SYSTEM_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
       # SMTP for password-reset emails

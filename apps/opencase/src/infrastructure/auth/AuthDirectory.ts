@@ -124,7 +124,7 @@ export class AuthDirectory {
   }
 
   async provisionTenant (tenantId: string): Promise<{ adminEmail: string, adminPassword: string }> {
-    const adminEmail = `admin@${tenantId}.local`
+    const adminEmail = `admin@${tenantId}.example.com`
     const adminPassword = randomBytes(18).toString('base64url')
 
     let user = await this.findUserByEmail(adminEmail)

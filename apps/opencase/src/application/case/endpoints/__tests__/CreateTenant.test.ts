@@ -8,7 +8,7 @@ describe('CreateTenant', () => {
   let createTenant: CreateTenant
   const mockProvisioner = {
     provisionTenant: jest.fn().mockResolvedValue({
-      adminEmail: 'admin@new-tenant.local',
+      adminEmail: 'admin@new-tenant.example.com',
       adminPassword: 'temp-password'
     })
   }

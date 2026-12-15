@@ -76,7 +76,7 @@ export default function LoginScreen () {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={busy}
-                placeholder="you@example.org"
+                placeholder="system-admin@example.com"
               />
             </div>
             <div className="grid gap-2">

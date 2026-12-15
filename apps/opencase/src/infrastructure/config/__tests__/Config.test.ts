@@ -38,7 +38,7 @@ describe('Config', () => {
       expect(config.oidcIssuerUrl).toBe('http://localhost:8080/api/auth')
       expect(config.authCaseResource).toBe('http://localhost:8080/ims/case')
       expect(config.authBootstrapSystemAdmin).toBe(true)
-      expect(config.authSystemAdminEmail).toBe('system-admin@local')
+      expect(config.authSystemAdminEmail).toBe('system-admin@example.com')
       expect(config.authSystemAdminPassword).toBe('admin')
       expect(config.defaultTenantId).toBe('system')
       expect(config.ssoOrgClaim).toBe('org_id')
