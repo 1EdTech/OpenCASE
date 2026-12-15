@@ -101,8 +101,22 @@ export function createAuth (opts: CreateAuthOptions) {
             allowedScopes: ['openid', 'profile', 'email', 'offline_access', 'case.read', 'case.write', 'case.owner', 'case.admin'],
           },
         ],
+        /**
+         * Required to set `client_credentials_scopes` on managed clients.
+         * Better Auth rejects configure-client-credentials-scopes when this hook is absent.
+         * Management routes already gate on case.owner / case.admin; mirror that here.
+         */
+        clientPrivileges: async ({ session, user }) => {
+          const orgId = (session as { activeOrganizationId?: string } | null | undefined)
+            ?.activeOrganizationId
+          if (!user?.id || !orgId) return false
+          const role = await opts.resolveMemberRole(user.id, orgId)
+          return role === 'admin' || role === 'system-admin'
+        },
         customAccessTokenClaims: async ({ user, scopes, referenceId, metadata }) => {
           const claims: Record<string, unknown> = {}
+          // client_credentials: metadata is the OAuth client's stored metadata
+          // (we persist { tenantId, kind: 'api-key' } on API-key clients).
           const metaTenant = typeof metadata?.tenantId === 'string' ? metadata.tenantId : undefined
           let tenantId = metaTenant
           let role: MemberRole | null = null

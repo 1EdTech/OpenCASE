@@ -279,15 +279,21 @@ export class AuthDirectory {
     return out
   }
 
-  async createApiKey (tenantId: string, description: string): Promise<{ id: string, clientId: string, clientSecret: string, description: string }> {
+  async createApiKey (
+    tenantId: string,
+    description: string,
+    headers: HeadersInit,
+  ): Promise<{ id: string, clientId: string, clientSecret: string, description: string }> {
     // Ensure tenant exists
     await this.requireOrganizationBySlug(tenantId)
-    const shortId = randomBytes(6).toString('hex')
-    const clientId = `${tenantId}-api-${shortId}`
+    const label = description.trim() || `${tenantId}-api-${randomBytes(6).toString('hex')}`
 
+    // adminCreateOAuthClient requires a live session (cookie/bearer) in headers
+    // and clientPrivileges for client_credentials_scopes. Do not rename
+    // client_id after create — resource links FK to it.
     const created = await this.auth.api.adminCreateOAuthClient({
       body: {
-        client_name: description || clientId,
+        client_name: label,
         grant_types: ['client_credentials'],
         token_endpoint_auth_method: 'client_secret_basic',
         client_credentials_scopes: ['case.read'],
@@ -295,41 +301,33 @@ export class AuthDirectory {
         metadata: { tenantId, kind: 'api-key' },
         skip_consent: true,
       },
+      headers: headers as Headers,
     })
 
-    // Prefer our deterministic client id when the API returns a generated one —
-    // update the stored clientId if the plugin minted a random id.
     const ctx = await this.auth.$context
-    const storedId = (created as any)?.client_id as string | undefined
-    const secret = (created as any)?.client_secret as string
-    const dbId = await this.findOauthClientDbId(storedId ?? clientId)
+    const clientId = (created as { client_id?: string })?.client_id
+    const secret = (created as { client_secret?: string })?.client_secret
+    if (!clientId || !secret) {
+      throw new Error('OAuth client was created without client_id/client_secret')
+    }
 
-    if (storedId && storedId !== clientId && dbId) {
+    const dbId = await this.findOauthClientDbId(clientId)
+    if (dbId) {
       await ctx.adapter.update({
         model: 'oauthClient',
         where: [{ field: 'id', value: dbId }],
         update: {
-          clientId,
-          name: description || clientId,
-          metadata: JSON.stringify({ tenantId, kind: 'api-key' }),
-        },
-      })
-    } else if (dbId) {
-      await ctx.adapter.update({
-        model: 'oauthClient',
-        where: [{ field: 'id', value: dbId }],
-        update: {
-          name: description || clientId,
+          name: label,
           metadata: JSON.stringify({ tenantId, kind: 'api-key' }),
         },
       })
     }
 
     return {
-      id: dbId ?? storedId ?? clientId,
-      clientId: storedId && !dbId ? storedId : clientId,
+      id: dbId ?? clientId,
+      clientId,
       clientSecret: secret,
-      description: description || clientId,
+      description: label,
     }
   }
 

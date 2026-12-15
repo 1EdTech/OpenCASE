@@ -3,6 +3,28 @@ import { type Request, type Response } from 'express'
 import type { AuthDirectory } from '../../../../infrastructure/auth/AuthDirectory.js'
 import { logger } from '../../../../infrastructure/logging/Logger.js'
 
+function requestHeaders (req: Request): Headers {
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue
+    if (Array.isArray(value)) {
+      for (const v of value) headers.append(key, v)
+    } else {
+      headers.set(key, value)
+    }
+  }
+  return headers
+}
+
+function authErrorStatus (error: any): number | null {
+  const status = error?.statusCode ?? error?.status
+  if (typeof status === 'number' && status >= 400 && status < 500) return status
+  const msg = String(error?.message ?? error?.body?.message ?? '')
+  if (/UNAUTHORIZED|unauthori[sz]ed/i.test(msg)) return 401
+  if (/FORBIDDEN|forbidden/i.test(msg)) return 403
+  return null
+}
+
 /**
  * Management controller for tenant-level API keys.
  *
@@ -56,7 +78,11 @@ export class ApiKeysManagementController {
         ? req.body.description.trim()
         : ''
 
-      const created = await this.directory.createApiKey(tenantId, description)
+      const created = await this.directory.createApiKey(
+        tenantId,
+        description,
+        requestHeaders(req),
+      )
       logger.info({ tenantId, clientId: created.clientId }, 'Created API key')
 
       res.status(201).json({
@@ -66,8 +92,9 @@ export class ApiKeysManagementController {
         description: created.description,
       })
     } catch (error: any) {
-      logger.error({ error }, 'Failed to create API key')
-      res.status(500).json({ error: error.message || 'Failed to create API key' })
+      const status = authErrorStatus(error)
+      logger.error({ error: error?.message, status }, 'Failed to create API key')
+      res.status(status ?? 500).json({ error: error.message || 'Failed to create API key' })
     }
   }
 
