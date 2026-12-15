@@ -164,7 +164,7 @@ export default function SsoDialog ({
             <DialogTitle>SSO providers</DialogTitle>
             <DialogDescription>
               Register upstream OIDC identity providers for this organization.
-              Users can sign in with <code className="text-xs">#/login?providerId=…</code>.
+              Users see <strong>Sign in with …</strong> on the login screen, or can open <code className="text-xs">#/login?providerId=…</code>.
             </DialogDescription>
           </DialogHeader>
 

@@ -36,6 +36,23 @@ export class SsoManagementController {
     }
   }
 
+  /**
+   * Unauthenticated listing for the login screen (providerId / protocol / domain only).
+   * Does not require a session — used to render "Sign in with …" buttons.
+   */
+  listLoginOptions: RequestHandler = async (req: Request, res: Response) => {
+    try {
+      const raw = req.params.tenantId
+      const tenantId = (Array.isArray(raw) ? raw[0] : raw)?.trim()
+      if (!tenantId) return res.status(400).json({ error: 'Missing tenantId' })
+      const providers = await this.directory.listSsoLoginOptions(tenantId)
+      return res.status(200).json({ providers })
+    } catch (error: any) {
+      logger.error({ error: error?.message }, 'Failed to list SSO login options')
+      return res.status(400).json({ error: error?.message || 'Failed to list SSO login options' })
+    }
+  }
+
   createOidc: RequestHandler = async (req: Request, res: Response) => {
     try {
       const tenantId = requireMatchingTenant(req, res)

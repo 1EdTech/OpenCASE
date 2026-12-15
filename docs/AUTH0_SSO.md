@@ -50,8 +50,9 @@ If discovery still fails with “Untrusted OIDC discovery URL”, add the Auth0 
 ## Step 3 — Sign in
 
 - Email/password continues to work unless you disable it later.
-- SSO: open `/#/login?providerId=auth0` (or use the Editor SSO entry point once wired as a button).
-- First successful SSO login creates the user (JIT) and assignsthe default **author** role via ensure-self for the default tenant.
+- The login screen lists **Sign in with …** buttons for each registered provider (from `GET /public/tenants/{tenantId}/sso/login-options`).
+- You can also deep-link: `/#/login?providerId=auth0` (uses the `providerId` you chose when registering).
+- First successful SSO login creates the user (JIT) and assigns the default **author** role via ensure-self for the default tenant.
 
 ## API (automation)
 

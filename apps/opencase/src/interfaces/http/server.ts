@@ -41,6 +41,13 @@ export function createServer (container: Container): express.Express {
   const optionalAuthMiddleware = makeOptionalAuthMiddleware(container.jwtVerifier, container.authDirectory)
   app.use('/ims/case', optionalAuthMiddleware)
 
+  // Public SSO login options (providerId / protocol / domain only — no secrets).
+  // Registered before /management auth so the login screen can render IdP buttons.
+  app.get(
+    '/public/tenants/:tenantId/sso/login-options',
+    container.controllers.management.sso.listLoginOptions
+  )
+
   // Management API — strict auth required (Bearer JWT or Better Auth session)
   const authMiddleware = makeAuthMiddleware(container.jwtVerifier, container.authDirectory)
   app.use('/management', authMiddleware)

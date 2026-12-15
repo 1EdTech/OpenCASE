@@ -121,8 +121,21 @@ export class AuthDirectory {
     }
 
     await this.setMemberRole(user.id, org.id, 'system-admin')
+
+    // Keep registered IdP issuers on the live context snapshot so SSO sign-in
+    // discovery works after restart (auth.api / shared context path).
+    await this.syncTrustedSsoIssuerOrigins()
+
     this.bootstrapped = true
     logger.info({ email, tenantId }, 'Bootstrapped system admin')
+  }
+
+  /** Push registered SSO issuer origins onto Better Auth's trustedOrigins array. */
+  async syncTrustedSsoIssuerOrigins (): Promise<void> {
+    const ctx = await this.auth.$context
+    for (const origin of await this.listRegisteredSsoIssuerOrigins()) {
+      if (!ctx.trustedOrigins.includes(origin)) ctx.trustedOrigins.push(origin)
+    }
   }
 
   async provisionTenant (tenantId: string): Promise<{ adminEmail: string, adminPassword: string }> {
@@ -352,8 +365,27 @@ export class AuthDirectory {
   }
 
   async listSsoProviders (tenantId: string): Promise<SsoConnectionSummary[]> {
-
     const org = await this.requireOrganizationBySlug(tenantId)
+    return await this.listSsoProvidersForOrg(org.id)
+  }
+
+  /**
+   * Public login-screen listing: providerId + protocol + domain only (no secrets).
+   */
+  async listSsoLoginOptions (tenantId: string): Promise<Array<{
+    providerId: string
+    protocol: 'oidc' | 'saml' | 'unknown'
+    domain: string | null
+  }>> {
+    const providers = await this.listSsoProviders(tenantId)
+    return providers.map(p => ({
+      providerId: p.providerId,
+      protocol: p.protocol,
+      domain: p.domain,
+    }))
+  }
+
+  private async listSsoProvidersForOrg (organizationId: string): Promise<SsoConnectionSummary[]> {
     const ctx = await this.auth.$context
     const providers = await ctx.adapter.findMany<{
       providerId: string
@@ -366,7 +398,7 @@ export class AuthDirectory {
       model: 'ssoProvider',
     })
     return (providers ?? [])
-      .filter(p => p.organizationId === org.id)
+      .filter(p => p.organizationId === organizationId)
       .map(p => ({
         providerId: p.providerId,
         issuer: p.issuer ?? null,
@@ -426,6 +458,8 @@ export class AuthDirectory {
         },
         headers: opts.headers as Headers,
       })
+      // Keep issuer trusted for subsequent sign-in discovery after this request.
+      await this.syncTrustedSsoIssuerOrigins()
       return {
         providerId: (result as any)?.providerId ?? opts.providerId,
         redirectURI: (result as any)?.redirectURI ?? `${ctx.options.baseURL}/api/auth/sso/callback/${opts.providerId}`,

@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/app/providers/AuthProvider'
+import { getAppConfig } from '@/app/config'
 import { Button } from '@/ui/shared/components/ui/button'
 import { Input } from '@/ui/shared/components/ui/input'
 import { Label } from '@/ui/shared/components/ui/label'
+
+type SsoLoginOption = {
+  providerId: string
+  protocol: 'oidc' | 'saml' | 'unknown'
+  domain: string | null
+}
 
 /** Read `providerId` from the hash query (`#/login?providerId=…`) or the search string. */
 function readProviderIdFromLocation (): string | null {
@@ -22,24 +29,60 @@ function readProviderIdFromLocation (): string | null {
   return null
 }
 
+function displayNameForProvider (provider: SsoLoginOption): string {
+  const id = provider.providerId
+  if (!id) return 'SSO'
+  return id.charAt(0).toUpperCase() + id.slice(1)
+}
+
 export default function LoginScreen () {
   const { status, error, signIn, signInSso } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [signInError, setSignInError] = useState<string | null>(null)
   const [ssoStarted, setSsoStarted] = useState(false)
+  const [ssoProviders, setSsoProviders] = useState<SsoLoginOption[]>([])
+  const [ssoLoading, setSsoLoading] = useState(true)
 
   useEffect(() => {
-    const providerId = readProviderIdFromLocation()
-    if (!providerId || ssoStarted) return
-    setSsoStarted(true)
+    const { opencaseBaseUrl, defaultTenantId } = getAppConfig()
+    const base = opencaseBaseUrl.replace(/\/+$/, '')
+    const url = `${base}/public/tenants/${encodeURIComponent(defaultTenantId)}/sso/login-options`
+    let cancelled = false
+    setSsoLoading(true)
+    void fetch(url, { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) return { providers: [] as SsoLoginOption[] }
+        return await res.json() as { providers?: SsoLoginOption[] }
+      })
+      .then((body) => {
+        if (cancelled) return
+        setSsoProviders(Array.isArray(body.providers) ? body.providers : [])
+      })
+      .catch(() => {
+        if (!cancelled) setSsoProviders([])
+      })
+      .finally(() => {
+        if (!cancelled) setSsoLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  const startSso = useCallback((providerId: string) => {
     setSignInError(null)
+    setSsoStarted(true)
     void signInSso(providerId).catch((err: unknown) => {
       console.error('[LoginScreen] SSO sign-in failed:', err)
       setSignInError(err instanceof Error ? err.message : String(err))
       setSsoStarted(false)
     })
-  }, [signInSso, ssoStarted])
+  }, [signInSso])
+
+  useEffect(() => {
+    const providerId = readProviderIdFromLocation()
+    if (!providerId || ssoStarted) return
+    startSso(providerId)
+  }, [startSso, ssoStarted])
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault()
@@ -94,6 +137,33 @@ export default function LoginScreen () {
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
+
+          {!ssoLoading && ssoProviders.length > 0 ? (
+            <div className="mt-6">
+              <div className="relative mb-4">
+                <div className="absolute inset-0 flex items-center" aria-hidden>
+                  <div className="w-full border-t border-black/10" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase tracking-wide">
+                  <span className="bg-white px-2 text-slate-500">Or</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {ssoProviders.map((provider) => (
+                  <Button
+                    key={provider.providerId}
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => startSso(provider.providerId)}
+                  >
+                    {busy ? 'Redirecting…' : `Sign in with ${displayNameForProvider(provider)}`}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

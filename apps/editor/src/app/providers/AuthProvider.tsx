@@ -147,18 +147,53 @@ export function AuthProvider ({ children }: Readonly<{ children: ReactNode }>) {
   const signInSso = useCallback(async (providerId: string) => {
     setStatus('loading')
     setError(null)
-    const callbackURL = `${globalThis.location?.origin ?? ''}/#/auth/callback`
+    const origin = globalThis.location?.origin ?? ''
+    const callbackURL = `${origin}/#/auth/callback`
+    const errorCallbackURL = `${origin}/#/login`
     try {
-      await authClient.signIn.sso({
+      type SsoSignInArgs = {
+        providerId: string
+        organizationSlug?: string
+        callbackURL: string
+        errorCallbackURL?: string
+      }
+      type SsoSignInResult = {
+        data?: { url?: string, redirect?: boolean }
+        error?: { message?: string }
+        url?: string
+      }
+      type SsoSignInFn = (_args: SsoSignInArgs) => Promise<SsoSignInResult>
+
+      const nested = (authClient as { signIn?: { sso?: SsoSignInFn } }).signIn?.sso
+      const topLevel = (authClient as { signInSSO?: SsoSignInFn }).signInSSO
+      const signInFn = typeof nested === 'function' ? nested : typeof topLevel === 'function' ? topLevel : null
+      if (!signInFn) throw new Error('SSO sign-in is not available on the auth client')
+
+      const result = await signInFn({
         providerId,
+        organizationSlug: tenantId,
         callbackURL,
+        errorCallbackURL,
       })
-      // Browser navigates to the IdP; if we return without redirect, treat as failure.
+
+      if (result?.error?.message) {
+        throw new Error(result.error.message)
+      }
+
+      // better-auth redirect plugin usually navigates; force it if the call returned a URL.
+      const url = result?.data?.url ?? result?.url
+      if (typeof url === 'string' && url.length > 0) {
+        globalThis.location.href = url
+        return
+      }
+
+      throw new Error('SSO provider did not return a redirect URL. Check the provider configuration.')
     } catch (e) {
       setStatus('anonymous')
+      setError(e instanceof Error ? e.message : String(e))
       throw e
     }
-  }, [authClient])
+  }, [authClient, tenantId])
 
   const completeSignIn = useCallback(async (_callbackUrl?: string) => {
     // Better Auth sets the session cookie during the SSO callback; just reload session.

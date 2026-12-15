@@ -42,6 +42,23 @@ describe('SsoManagementController', () => {
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
+  it('lists public login options without requiring a session', async () => {
+    directory.listSsoLoginOptions = jest.fn().mockResolvedValue([
+      { providerId: 'auth0', protocol: 'oidc', domain: 'example.com' },
+    ])
+    const res = makeRes()
+    await controller.listLoginOptions(
+      { params: { tenantId: 'system' } } as any,
+      res,
+      jest.fn(),
+    )
+    expect(directory.listSsoLoginOptions).toHaveBeenCalledWith('system')
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(res.json).toHaveBeenCalledWith({
+      providers: [{ providerId: 'auth0', protocol: 'oidc', domain: 'example.com' }],
+    })
+  })
+
   it('registers an OIDC provider and returns redirectURI', async () => {
     directory.registerOidcProvider.mockResolvedValue({
       providerId: 'auth0',
