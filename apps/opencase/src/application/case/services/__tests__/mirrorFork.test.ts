@@ -1,4 +1,5 @@
 import { stripNonDataFields, mintForkedIdentifiers } from '../mirrorFork'
+import { DEFAULT_ITEM_TYPES } from '../../../../domain/case/seed/defaultDefinitions'
 
 describe('stripNonDataFields', () => {
   it('strips ext:opencase and lastChangeDateTime at every entity level', () => {
@@ -272,16 +273,65 @@ describe('mintForkedIdentifiers', () => {
     expect(() => mintForkedIdentifiers(p, tenantId, caseVersion)).toThrow(/has no identifier/)
   })
 
-  it('keeps a reference URI\'s identifier but rebases it onto this instance, since forking makes the framework fully independent of the source host', () => {
+  it('gives each definition one new identifier and a local URI, in the references and in CFDefinitions', () => {
     const p: any = payload()
+    const itemType = { identifier: 'itemtype-1', uri: 'https://source.example.org/ims/case/v1p1/CFItemTypes/itemtype-1', title: 'Standard' }
     p.CFDocument.licenseURI = { identifier: 'license-1', uri: 'https://source.example.org/ims/case/v1p1/CFLicenses/license-1', title: 'CC BY' }
-    p.CFItems[0].CFItemTypeURI = { identifier: 'itemtype-1', uri: 'https://source.example.org/ims/case/v1p1/CFItemTypes/itemtype-1', title: 'Standard' }
+    p.CFItems[0].CFItemTypeURI = itemType
+    p.CFItems[1].CFItemTypeURI = itemType
     p.CFAssociations[0].CFAssociationGroupingURI = { identifier: 'grouping-1', uri: 'https://source.example.org/ims/case/v1p1/CFAssociationGroupings/grouping-1', title: 'Alignment' }
+    p.CFDefinitions = {
+      CFItemTypes: [{ ...itemType, description: 'A standard', hierarchyCode: '2', lastChangeDateTime: '2024-01-01T00:00:00Z' }],
+      CFLicenses: [{ identifier: 'license-1', uri: 'https://source.example.org/ims/case/v1p1/CFLicenses/license-1', title: 'CC BY', licenseText: 'Text', lastChangeDateTime: '2024-01-01T00:00:00Z' }],
+      CFAssociationGroupings: [{ identifier: 'grouping-1', uri: 'https://source.example.org/ims/case/v1p1/CFAssociationGroupings/grouping-1', title: 'Alignment', lastChangeDateTime: '2024-01-01T00:00:00Z' }]
+    }
 
     const { bundle: minted } = mintForkedIdentifiers(p, tenantId, caseVersion)
 
-    expect((minted.CFDocument as any).licenseURI).toEqual({ identifier: 'license-1', uri: '/ims/case/v1p1/CFLicenses/license-1', title: 'CC BY' })
-    expect((minted.CFItems![0] as any).CFItemTypeURI).toEqual({ identifier: 'itemtype-1', uri: '/ims/case/v1p1/CFItemTypes/itemtype-1', title: 'Standard' })
-    expect((minted.CFAssociations![0] as any).CFAssociationGroupingURI).toEqual({ identifier: 'grouping-1', uri: '/ims/case/v1p1/CFAssociationGroupings/grouping-1', title: 'Alignment' })
+    const [type] = minted.CFDefinitions.CFItemTypes
+    expect(type).toEqual({ identifier: expect.stringMatching(uuidRegex), uri: `/ims/case/v1p1/CFItemTypes/${type.identifier}`, title: 'Standard', description: 'A standard', hierarchyCode: '2', lastChangeDateTime: '2024-01-01T00:00:00Z' })
+    for (const item of minted.CFItems!) expect(item.CFItemTypeURI).toEqual({ identifier: type.identifier, uri: type.uri, title: 'Standard' })
+    const [license] = minted.CFDefinitions.CFLicenses
+    expect(license.identifier).toMatch(uuidRegex)
+    expect(minted.CFDocument.licenseURI).toEqual({ identifier: license.identifier, uri: `/ims/case/v1p1/CFLicenses/${license.identifier}`, title: 'CC BY' })
+    const [grouping] = minted.CFDefinitions.CFAssociationGroupings
+    expect(grouping.identifier).toMatch(uuidRegex)
+    expect(minted.CFAssociations![0].CFAssociationGroupingURI).toEqual({ identifier: grouping.identifier, uri: `/ims/case/v1p1/CFAssociationGroupings/${grouping.identifier}`, title: 'Alignment' })
+  })
+
+  it('drops a definition entry that is not an object', () => {
+    const p: any = payload()
+    p.CFDefinitions = { CFSubjects: [null, { identifier: 'subject-1', uri: 'https://source.example.org/ims/case/v1p1/CFSubjects/subject-1', title: 'Math' }] }
+
+    const { bundle: minted } = mintForkedIdentifiers(p, tenantId, caseVersion)
+
+    expect(minted.CFDefinitions.CFSubjects).toEqual([{ identifier: expect.stringMatching(uuidRegex), uri: expect.stringMatching(/^\/ims\/case\/v1p1\/CFSubjects\//), title: 'Math' }])
+  })
+
+  it('keeps the identifier of an OpenCASE seed definition, which every OpenCASE server has', () => {
+    const p: any = payload()
+    const seed = DEFAULT_ITEM_TYPES[0]
+    p.CFItems[0].CFItemTypeURI = { identifier: seed.identifier, uri: `https://source.example.org/ims/case/v1p1/CFItemTypes/${seed.identifier}`, title: seed.title }
+
+    const { bundle: minted } = mintForkedIdentifiers(p, tenantId, caseVersion)
+
+    expect(minted.CFItems![0].CFItemTypeURI).toEqual({ identifier: seed.identifier, uri: seed.uri, title: seed.title })
+    expect(minted.CFDefinitions).toBeUndefined()
+  })
+
+  it('adds a referenced definition that CFDefinitions does not have, with the fields CASE requires', () => {
+    const p: any = payload()
+    p.CFItems[0].CFItemTypeURI = { identifier: 'itemtype-1', uri: 'https://source.example.org/ims/case/v1p1/CFItemTypes/itemtype-1', title: 'Standard' }
+    p.CFItems[0].conceptKeywordsURI = { identifier: 'concept-1', uri: 'https://source.example.org/ims/case/v1p1/CFConcepts/concept-1', title: 'Fractions' }
+
+    const { bundle: minted } = mintForkedIdentifiers(p, tenantId, caseVersion)
+
+    const { CFItemTypeURI: type, conceptKeywordsURI: concept } = minted.CFItems![0]
+    expect(minted.CFDefinitions).toEqual({
+      CFItemTypes: [{ ...type, description: 'Standard', hierarchyCode: '1', lastChangeDateTime: expect.any(String) }],
+      CFConcepts: [{ ...concept, hierarchyCode: '1', lastChangeDateTime: expect.any(String) }]
+    })
+    expect(type.identifier).toMatch(uuidRegex)
+    expect(concept.identifier).toMatch(uuidRegex)
   })
 })
