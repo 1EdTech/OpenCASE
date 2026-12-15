@@ -72,4 +72,41 @@ describe('FileCgeCredentialsStore', () => {
     const creds = await store.get('demo')
     expect(creds?.clientSecret).toBe('original-secret')
   })
+
+  it('overwrites credentials encrypted with a different key when a new secret is provided', async () => {
+    const oldStore = new FileCgeCredentialsStore(dir, 'old-encryption-key-aaaaaaaa')
+    await oldStore.put('demo', {
+      clientId: 'cid',
+      clientSecret: 'old-secret',
+      discoveryUrl: 'https://cge.example/realm/.well-known/openid-configuration',
+      apiBaseUrl: 'https://cge.example',
+      tokenUrl: 'https://cge.example/token'
+    })
+
+    const newStore = new FileCgeCredentialsStore(dir, 'new-encryption-key-bbbbbbbb')
+    const pub = await newStore.getPublic('demo')
+    expect(pub.configured).toBe(false)
+    expect(pub.discoveryUrl).toContain('cge.example')
+
+    await expect(newStore.put('demo', {
+      clientId: 'cid',
+      clientSecret: '',
+      discoveryUrl: 'https://cge.example/realm/.well-known/openid-configuration',
+      apiBaseUrl: 'https://cge.example',
+      tokenUrl: 'https://cge.example/token'
+    })).rejects.toThrow(/cannot be decrypted|Re-enter the client secret/i)
+
+    const saved = await newStore.put('demo', {
+      clientId: 'cid-2',
+      clientSecret: 'fresh-secret',
+      discoveryUrl: 'https://cge.example/realm/.well-known/openid-configuration',
+      apiBaseUrl: 'https://cge.example',
+      tokenUrl: 'https://cge.example/token'
+    })
+    expect(saved.configured).toBe(true)
+
+    const creds = await newStore.get('demo')
+    expect(creds?.clientId).toBe('cid-2')
+    expect(creds?.clientSecret).toBe('fresh-secret')
+  })
 })

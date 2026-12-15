@@ -31,6 +31,20 @@ export interface CgeCredentialsInput {
   tokenUrl: string
 }
 
+type StoredCredentialsFile = {
+  clientId: string
+  clientSecret: string
+  discoveryUrl?: string
+  apiBaseUrl?: string
+  tokenUrl?: string
+  updatedAt: string
+}
+
+function isDecryptFailure (error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  return /unable to authenticate data|Unsupported state|Invalid encrypted credential|bad decrypt/i.test(message)
+}
+
 /**
  * File-based per-tenant CGE credential + endpoint store.
  * Secrets are encrypted at rest when an encryption key is configured.
@@ -85,17 +99,15 @@ export class FileCgeCredentialsStore {
     return id.length <= 8 ? '********' : `${id.slice(0, 4)}…${id.slice(-4)}`
   }
 
-  async get (tenantId: string): Promise<CgeCredentials | null> {
+  private async readRaw (tenantId: string): Promise<StoredCredentialsFile | null> {
     const path = this.credentialsPath(tenantId)
     if (!existsSync(path)) return null
-    const raw = JSON.parse(await readFile(path, 'utf8')) as {
-      clientId: string
-      clientSecret: string
-      discoveryUrl?: string
-      apiBaseUrl?: string
-      tokenUrl?: string
-      updatedAt: string
-    }
+    return JSON.parse(await readFile(path, 'utf8')) as StoredCredentialsFile
+  }
+
+  async get (tenantId: string): Promise<CgeCredentials | null> {
+    const raw = await this.readRaw(tenantId)
+    if (!raw) return null
     return {
       clientId: raw.clientId,
       clientSecret: this.decrypt(raw.clientSecret),
@@ -107,8 +119,8 @@ export class FileCgeCredentialsStore {
   }
 
   async getPublic (tenantId: string): Promise<CgeCredentialsPublic> {
-    const creds = await this.get(tenantId)
-    if (!creds) {
+    const raw = await this.readRaw(tenantId)
+    if (!raw) {
       return {
         configured: false,
         clientIdMasked: null,
@@ -116,11 +128,26 @@ export class FileCgeCredentialsStore {
         updatedAt: null
       }
     }
-    return {
-      configured: true,
-      clientIdMasked: this.maskClientId(creds.clientId),
-      discoveryUrl: creds.discoveryUrl || null,
-      updatedAt: creds.updatedAt
+
+    try {
+      // Validate the secret can be decrypted with the current key.
+      this.decrypt(raw.clientSecret)
+      return {
+        configured: true,
+        clientIdMasked: this.maskClientId(raw.clientId),
+        discoveryUrl: (raw.discoveryUrl ?? '').trim() || null,
+        updatedAt: raw.updatedAt
+      }
+    } catch (error) {
+      if (!isDecryptFailure(error)) throw error
+      // Key rotated / corrupt ciphertext — treat as not configured so the UI
+      // requires a fresh client secret, but keep discovery URL for convenience.
+      return {
+        configured: false,
+        clientIdMasked: null,
+        discoveryUrl: (raw.discoveryUrl ?? '').trim() || null,
+        updatedAt: raw.updatedAt ?? null
+      }
     }
   }
 
@@ -140,9 +167,21 @@ export class FileCgeCredentialsStore {
     if (!tokenUrl) throw new Error('tokenUrl is required')
     if (!clientId) throw new Error('clientId is required')
 
-    const existing = await this.get(tenantId)
     const secretInput = (input.clientSecret ?? '').trim()
-    const clientSecret = secretInput || existing?.clientSecret
+    let clientSecret = secretInput
+    if (!clientSecret) {
+      try {
+        const existing = await this.get(tenantId)
+        clientSecret = existing?.clientSecret?.trim() ?? ''
+      } catch (error) {
+        if (isDecryptFailure(error)) {
+          throw new Error(
+            'Existing CASE Global secret cannot be decrypted (encryption key changed or file is corrupt). Re-enter the client secret and save again.',
+          )
+        }
+        throw error
+      }
+    }
     if (!clientSecret) {
       throw new Error('clientSecret is required')
     }
