@@ -121,7 +121,7 @@ import {
   DEFAULT_SUBJECTS,
   DEFAULT_ITEM_TYPES,
   DEFAULT_ASSOCIATION_GROUPINGS,
-} from './defaultDefinitions'
+} from './defaultDefinitions.js'
 
 /**
  * Build a definitions index object containing all default seed definitions,

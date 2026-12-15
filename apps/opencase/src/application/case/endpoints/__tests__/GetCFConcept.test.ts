@@ -1,6 +1,6 @@
-import { GetCFConcept } from '../GetCFConcept'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFConcept } from '../GetCFConcept.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('GetCFConcept', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

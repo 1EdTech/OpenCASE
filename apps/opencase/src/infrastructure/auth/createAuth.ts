@@ -1,0 +1,153 @@
+import { betterAuth } from 'better-auth'
+import { jwt, organization, bearer } from 'better-auth/plugins'
+import { oauthProvider } from '@better-auth/oauth-provider'
+import { sso } from '@better-auth/sso'
+import Database from 'better-sqlite3'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { accessControl, organizationRoles } from './accessControl.js'
+import { scopesForMemberRole, type MemberRole, isMemberRole } from '../../domain/user/memberRoles.js'
+import { logger } from '../logging/Logger.js'
+
+export interface CreateAuthOptions {
+  /** Public base URL of this OpenCASE deployment (no trailing slash). */
+  baseURL: string
+  /** Better Auth signing / encryption secret (≥32 chars). */
+  secret: string
+  /** SQLite path for auth data. */
+  databasePath: string
+  /** Absolute resource identifier used as JWT `aud` for the CASE API. */
+  caseResource: string
+  /** Trusted browser origins (Editor, public URL). */
+  trustedOrigins: string[]
+  /** Optional SMTP for password-reset emails. */
+  sendResetPassword?: (args: { to: string, url: string }) => Promise<void>
+  /** Resolve a user's membership role in an organization (tenant). */
+  resolveMemberRole: (userId: string, organizationId: string) => Promise<MemberRole | null>
+  /**
+   * Optional extra trusted origins (e.g. issuers of registered SSO providers).
+   * Must not call auth.$context — that deadlocks during Better Auth init.
+   */
+  extraTrustedOrigins?: () => Promise<string[]> | string[]
+}
+
+export type AuthInstance = ReturnType<typeof createAuth>
+
+export function createAuth (opts: CreateAuthOptions) {
+  mkdirSync(dirname(opts.databasePath), { recursive: true })
+  const db = new Database(opts.databasePath)
+
+  const auth = betterAuth({
+    baseURL: opts.baseURL,
+    basePath: '/api/auth',
+    secret: opts.secret,
+    database: db,
+    trustedOrigins: async (request) => {
+      const origins = new Set(opts.trustedOrigins)
+      if (opts.extraTrustedOrigins) {
+        try {
+          for (const o of await opts.extraTrustedOrigins()) origins.add(o)
+        } catch {
+          // Provider lookup may fail before migrations.
+        }
+      }
+      if (request) {
+        const origin = request.headers.get('origin')
+        if (origin) origins.add(origin)
+      }
+      return [...origins]
+    },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: false,
+      sendResetPassword: opts.sendResetPassword
+        ? async ({ user, url }) => {
+          await opts.sendResetPassword!({ to: user.email, url })
+        }
+        : undefined,
+    },
+    session: {
+      storeSessionInDatabase: true,
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+    },
+    disabledPaths: ['/token'],
+    plugins: [
+      bearer(),
+      jwt({
+        disableSettingJwtHeader: true,
+        jwt: {
+          issuer: `${opts.baseURL}/api/auth`,
+          expirationTime: '1h',
+        },
+      }),
+      organization({
+        ac: accessControl,
+        roles: organizationRoles,
+        allowUserToCreateOrganization: false,
+        creatorRole: 'admin',
+      }),
+      oauthProvider({
+        loginPage: '/sign-in',
+        consentPage: '/consent',
+        scopes: ['openid', 'profile', 'email', 'offline_access', 'case.read', 'case.write', 'case.owner', 'case.admin'],
+        resources: [
+          {
+            identifier: opts.caseResource,
+            name: 'OpenCASE API',
+            allowedScopes: ['openid', 'profile', 'email', 'offline_access', 'case.read', 'case.write', 'case.owner', 'case.admin'],
+          },
+        ],
+        customAccessTokenClaims: async ({ user, scopes, referenceId, metadata }) => {
+          const claims: Record<string, unknown> = {}
+          const metaTenant = typeof metadata?.tenantId === 'string' ? metadata.tenantId : undefined
+          let tenantId = metaTenant
+          let role: MemberRole | null = null
+
+          if (user?.id && referenceId) {
+            role = await opts.resolveMemberRole(user.id, referenceId)
+            // referenceId is the organization id; AuthDirectory stores slug=tenantId
+            const ctx = await auth.$context
+            const org = await ctx.adapter.findOne<{ slug?: string }>({
+              model: 'organization',
+              where: [{ field: 'id', value: referenceId }],
+            })
+            tenantId = org?.slug ?? tenantId
+          }
+
+          if (!tenantId && metaTenant) tenantId = metaTenant
+          if (tenantId) claims.tenantId = tenantId
+
+          const scopeSet = new Set<string>(Array.isArray(scopes) ? scopes.map(String) : [])
+          if (role) {
+            for (const s of scopesForMemberRole(role)) scopeSet.add(s)
+            scopeSet.add(role)
+          }
+          // Machine clients: scopes already granted via client_credentials_scopes
+          if (scopeSet.size > 0) {
+            claims.scope = [...scopeSet].join(' ')
+          }
+
+          return claims
+        },
+        clientReference: ({ session }) =>
+          (session as { activeOrganizationId?: string } | null)?.activeOrganizationId ?? undefined,
+      }),
+      sso({
+        domainVerification: { enabled: false },
+        providersLimit: async () => 50,
+        // Admins of an organization may register/update providers for that org.
+        // Cross-tenant mutations are blocked in AuthDirectory / SSO controllers.
+      }),
+    ],
+  })
+
+  logger.info({ databasePath: opts.databasePath, caseResource: opts.caseResource }, 'Better Auth configured')
+  return auth
+}
+
+export function roleFromOrgMemberRole (role: string | null | undefined): MemberRole | null {
+  if (!role) return null
+  if (isMemberRole(role)) return role
+  return null
+}

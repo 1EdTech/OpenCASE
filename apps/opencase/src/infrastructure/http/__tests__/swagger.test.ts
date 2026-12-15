@@ -1,4 +1,4 @@
-import { generateOpenApiFromJSDoc } from '../swagger'
+import { generateOpenApiFromJSDoc } from '../swagger.js'
 
 describe('swagger-jsdoc discovery generation', () => {
   it('generates v1p1 spec containing annotated routes', () => {

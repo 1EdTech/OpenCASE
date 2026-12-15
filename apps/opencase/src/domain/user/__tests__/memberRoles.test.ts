@@ -3,7 +3,7 @@ import {
   scopesForMemberRole,
   keycloakRolesForMemberRole,
   isMemberRole
-} from '../memberRoles'
+} from '../memberRoles.js'
 
 describe('memberRoles', () => {
   it('maps roles to scopes', () => {

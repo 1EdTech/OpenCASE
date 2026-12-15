@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFDocumentsManagementController } from '../CFDocumentsManagementController'
-import { UpdateCFDocument } from '../../../../../application/case/endpoints/UpdateCFDocument'
-import { DeleteCFDocument } from '../../../../../application/case/endpoints/DeleteCFDocument'
+import { CFDocumentsManagementController } from '../CFDocumentsManagementController.js'
+import { UpdateCFDocument } from '../../../../../application/case/endpoints/UpdateCFDocument.js'
+import { DeleteCFDocument } from '../../../../../application/case/endpoints/DeleteCFDocument.js'
 
 describe('CFDocumentsManagementController', () => {
   let controller: CFDocumentsManagementController

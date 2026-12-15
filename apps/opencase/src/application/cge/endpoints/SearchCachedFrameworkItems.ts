@@ -1,5 +1,5 @@
-import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
+import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
 
 export interface SearchCachedFrameworkItemsQuery {
   tenantId: TenantId

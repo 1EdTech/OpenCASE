@@ -1,8 +1,8 @@
 import { Request, Response } from 'express'
-import { CFItemsManagementController } from '../CFItemsManagementController'
-import { UpdateCFItem } from '../../../../../application/case/endpoints/UpdateCFItem'
-import { DeleteCFItem } from '../../../../../application/case/endpoints/DeleteCFItem'
-import { LookupItemDocuments } from '../../../../../application/case/endpoints/LookupItemDocuments'
+import { CFItemsManagementController } from '../CFItemsManagementController.js'
+import { UpdateCFItem } from '../../../../../application/case/endpoints/UpdateCFItem.js'
+import { DeleteCFItem } from '../../../../../application/case/endpoints/DeleteCFItem.js'
+import { LookupItemDocuments } from '../../../../../application/case/endpoints/LookupItemDocuments.js'
 
 describe('CFItemsManagementController', () => {
   let controller: CFItemsManagementController

@@ -1,9 +1,9 @@
-import { UpdateCFAssociation } from '../UpdateCFAssociation'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFAssociation } from '../../../../domain/case/entities/CFAssociation'
+import { UpdateCFAssociation } from '../UpdateCFAssociation.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFAssociation } from '../../../../domain/case/entities/CFAssociation.js'
 
 describe('UpdateCFAssociation', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

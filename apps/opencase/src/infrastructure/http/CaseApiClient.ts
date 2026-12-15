@@ -1,5 +1,5 @@
-import { logger } from '../logging/Logger'
-import { normalizeCfPackageData, type CFPackageResponse } from '../../application/case/cfPackageShape'
+import { logger } from '../logging/Logger.js'
+import { normalizeCfPackageData, type CFPackageResponse } from '../../application/case/cfPackageShape.js'
 
 export interface CaseApiClientConfig {
   timeout?: number

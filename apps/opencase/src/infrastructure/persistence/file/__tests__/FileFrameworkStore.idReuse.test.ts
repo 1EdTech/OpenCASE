@@ -1,4 +1,4 @@
-import { FileFrameworkStore } from '../FileFrameworkStore'
+import { FileFrameworkStore } from '../FileFrameworkStore.js'
 
 describe('FileFrameworkStore.assertNoEntityIdReuse', () => {
   it('should reject reusing an item id across different documents', () => {

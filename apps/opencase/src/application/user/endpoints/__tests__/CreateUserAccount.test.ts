@@ -1,8 +1,8 @@
-import { CreateUserAccount } from '../CreateUserAccount'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { PasswordHasher } from '../../services/PasswordHasher'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
+import { CreateUserAccount } from '../CreateUserAccount.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { PasswordHasher } from '../../services/PasswordHasher.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
 
 describe('CreateUserAccount', () => {
   let mockAccountRepo: jest.Mocked<UserAccountRepository>

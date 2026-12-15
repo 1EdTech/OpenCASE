@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { type Request, type Response } from 'express'
-import { type ListTenants } from '../../../../application/case/endpoints/ListTenants'
-import { type CreateTenant } from '../../../../application/case/endpoints/CreateTenant'
+import { type ListTenants } from '../../../../application/case/endpoints/ListTenants.js'
+import { type CreateTenant } from '../../../../application/case/endpoints/CreateTenant.js'
 
 export class TenantsManagementController {
   constructor (

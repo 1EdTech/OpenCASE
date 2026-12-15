@@ -1,5 +1,5 @@
-import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { type FileFrameworkStore, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore'
+import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { type FileFrameworkStore, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 export interface LookupItemDocumentsQuery {
   tenantId: TenantId

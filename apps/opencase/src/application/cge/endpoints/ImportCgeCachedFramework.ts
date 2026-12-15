@@ -1,10 +1,10 @@
-import type { ImportFramework } from '../../case/endpoints/ImportFramework'
-import type { CgeApiClient } from '../../../infrastructure/cge/CgeApiClient'
-import { type FileFrameworkStore, getOpenCaseSourcePackageURI } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { normalizeCfPackageData } from '../../case/cfPackageShape'
-import { resolveCoalitionFrameworkTitle } from '../../../infrastructure/cge/cgeCoalitionHelpers'
-import { logger } from '../../../infrastructure/logging/Logger'
+import type { ImportFramework } from '../../case/endpoints/ImportFramework.js'
+import type { CgeApiClient } from '../../../infrastructure/cge/CgeApiClient.js'
+import { type FileFrameworkStore, getOpenCaseSourcePackageURI } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { normalizeCfPackageData } from '../../case/cfPackageShape.js'
+import { resolveCoalitionFrameworkTitle } from '../../../infrastructure/cge/cgeCoalitionHelpers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface ImportCgeCachedFrameworkCommand {
   tenantId: TenantId

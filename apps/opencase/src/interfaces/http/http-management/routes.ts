@@ -1,14 +1,15 @@
 import type { Express, Request, Response, RequestHandler } from 'express'
-import type { CFDocumentsManagementController } from './controllers/CFDocumentsManagementController'
-import type { CFItemsManagementController } from './controllers/CFItemsManagementController'
-import type { CFAssociationsManagementController } from './controllers/CFAssociationsManagementController'
-import type { CFPackagesManagementController } from './controllers/CFPackagesManagementController'
-import type { TenantsManagementController } from './controllers/TenantsManagementController'
-import type { ApiKeysManagementController } from './controllers/ApiKeysManagementController'
-import type { MembersManagementController } from './controllers/MembersManagementController'
-import type { CgeManagementController } from './controllers/CgeManagementController'
-import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { requireScope, requireAnyScope } from '../middleware/scope'
+import type { CFDocumentsManagementController } from './controllers/CFDocumentsManagementController.js'
+import type { CFItemsManagementController } from './controllers/CFItemsManagementController.js'
+import type { CFAssociationsManagementController } from './controllers/CFAssociationsManagementController.js'
+import type { CFPackagesManagementController } from './controllers/CFPackagesManagementController.js'
+import type { TenantsManagementController } from './controllers/TenantsManagementController.js'
+import type { ApiKeysManagementController } from './controllers/ApiKeysManagementController.js'
+import type { MembersManagementController } from './controllers/MembersManagementController.js'
+import type { SsoManagementController } from './controllers/SsoManagementController.js'
+import type { CgeManagementController } from './controllers/CgeManagementController.js'
+import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { requireScope, requireAnyScope } from '../middleware/scope.js'
 
 function withCaseVersion (caseVersion: '1.0' | '1.1', handler: RequestHandler): RequestHandler {
   return (req, res, next) => {
@@ -36,6 +37,7 @@ export interface ManagementDeps {
   tenantsController: TenantsManagementController
   apiKeysController?: ApiKeysManagementController
   membersController?: MembersManagementController
+  ssoController?: SsoManagementController
   cgeController?: CgeManagementController
   store?: FileFrameworkStore
 }
@@ -483,9 +485,9 @@ export function registerManagementRoutes (app: Express, deps: ManagementDeps): v
     )
   }
 
-  // Member management (Keycloak client roles)
+  // Member management (Better Auth organizations)
   if (deps.membersController) {
-    // SSO first-login ensure — authenticated, no case.* scope required (register before :userId)
+    // First-login ensure — authenticated, no case.* scope required (register before :userId)
     app.post(
       '/management/tenants/:tenantId/members/ensure-self',
       deps.membersController.ensureSelf
@@ -509,6 +511,25 @@ export function registerManagementRoutes (app: Express, deps: ManagementDeps): v
       '/management/tenants/:tenantId/members/:userId',
       requireAnyScope('case.owner', 'case.admin'),
       deps.membersController.remove
+    )
+  }
+
+  // Per-tenant upstream SSO (OIDC / SAML) — Auth0, campus IdPs, etc.
+  if (deps.ssoController) {
+    app.get(
+      '/management/tenants/:tenantId/sso',
+      requireAnyScope('case.owner', 'case.admin'),
+      deps.ssoController.list
+    )
+    app.post(
+      '/management/tenants/:tenantId/sso/oidc',
+      requireAnyScope('case.owner', 'case.admin'),
+      deps.ssoController.createOidc
+    )
+    app.delete(
+      '/management/tenants/:tenantId/sso/:providerId',
+      requireAnyScope('case.owner', 'case.admin'),
+      deps.ssoController.remove
     )
   }
 

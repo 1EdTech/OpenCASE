@@ -1,9 +1,9 @@
 import { Request, Response } from 'express'
-import { GetCFPackage } from '../../../../../application/case/endpoints/GetCFPackage'
-import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter'
-import { absolutizeCaseUris, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils'
-import { getParam } from '../../../utils/expressParams'
-import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFPackage } from '../../../../../application/case/endpoints/GetCFPackage.js'
+import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter.js'
+import { absolutizeCaseUris, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils.js'
+import { getParam } from '../../../utils/expressParams.js'
+import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 export class CFPackagesControllerV1p0 {
   constructor (

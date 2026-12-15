@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFLicensesControllerV1p1 } from '../CFLicensesController'
-import { GetCFLicense } from '../../../../../../application/case/endpoints/GetCFLicense'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFLicensesControllerV1p1 } from '../CFLicensesController.js'
+import { GetCFLicense } from '../../../../../../application/case/endpoints/GetCFLicense.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFLicensesControllerV1p1', () => {
   let controller: CFLicensesControllerV1p1

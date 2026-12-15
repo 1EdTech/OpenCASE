@@ -1,8 +1,8 @@
-import { type CFPackageRepository } from '../ports/CFPackageRepository'
-import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
-import { type FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFRubric } from '../../../domain/case/entities/CFRubric'
+import { type CFPackageRepository } from '../ports/CFPackageRepository.js'
+import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
+import { type FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFRubric } from '../../../domain/case/entities/CFRubric.js'
 
 export interface GetCFRubricQuery {
   tenantId: TenantId

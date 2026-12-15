@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFItemTypesControllerV1p1 } from '../CFItemTypesController'
-import { GetCFItemType } from '../../../../../../application/case/endpoints/GetCFItemType'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFItemTypesControllerV1p1 } from '../CFItemTypesController.js'
+import { GetCFItemType } from '../../../../../../application/case/endpoints/GetCFItemType.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFItemTypesControllerV1p1', () => {
   let controller: CFItemTypesControllerV1p1

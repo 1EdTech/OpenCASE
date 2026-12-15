@@ -1,6 +1,6 @@
 import type { Request, Response, RequestHandler } from 'express'
-import { getBaseUrl } from '../utils/httpUtils'
-import { generateOpenApiFromJSDoc } from '../../../../../infrastructure/http/swagger'
+import { getBaseUrl } from '../utils/httpUtils.js'
+import { generateOpenApiFromJSDoc } from '../../../../../infrastructure/http/swagger.js'
 
 export class DiscoveryControllerV1p0 {
   getOpenAPISpec: RequestHandler = (req: Request, res: Response) => {

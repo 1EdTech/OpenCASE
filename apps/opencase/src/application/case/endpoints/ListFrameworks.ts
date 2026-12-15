@@ -1,6 +1,6 @@
-import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { type FileFrameworkStore, getOpenCaseAlignmentParticipants, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { type FileFrameworkStore, getOpenCaseAlignmentParticipants, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface ListFrameworksQuery {
   tenantId: TenantId

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFRubricsControllerV1p1 } from '../CFRubricsController'
-import { GetCFRubric } from '../../../../../../application/case/endpoints/GetCFRubric'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFRubricsControllerV1p1 } from '../CFRubricsController.js'
+import { GetCFRubric } from '../../../../../../application/case/endpoints/GetCFRubric.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFRubricsControllerV1p1', () => {
   let controller: CFRubricsControllerV1p1

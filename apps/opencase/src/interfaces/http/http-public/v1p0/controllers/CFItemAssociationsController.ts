@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express'
-import { GetCFItemAssociations } from '../../../../../application/case/endpoints/GetCFItemAssociations'
-import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter'
-import { absolutizeCaseUris, applyQueryToArray, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, setPaginationHeaders, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils'
-import { getParam } from '../../../utils/expressParams'
-import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFItemAssociations } from '../../../../../application/case/endpoints/GetCFItemAssociations.js'
+import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter.js'
+import { absolutizeCaseUris, applyQueryToArray, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, setPaginationHeaders, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils.js'
+import { getParam } from '../../../utils/expressParams.js'
+import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 export class CFItemAssociationsControllerV1p0 {
   constructor (

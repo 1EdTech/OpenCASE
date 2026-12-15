@@ -1,8 +1,8 @@
-import { ListTenantAccounts } from '../ListTenantAccounts'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { TenantMembership } from '../../../../domain/user/entities/TenantMembership'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
+import { ListTenantAccounts } from '../ListTenantAccounts.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { TenantMembership } from '../../../../domain/user/entities/TenantMembership.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
 
 describe('ListTenantAccounts', () => {
   let mockMembershipRepo: jest.Mocked<TenantMembershipRepository>

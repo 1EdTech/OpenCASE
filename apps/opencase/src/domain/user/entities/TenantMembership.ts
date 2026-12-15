@@ -1,5 +1,5 @@
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { type UserAccountId } from './UserAccount'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { type UserAccountId } from './UserAccount.js'
 
 export type TenantRole = 'admin' | 'user' | 'viewer'
 

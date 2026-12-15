@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express'
-import { requireScope, expandScopes, userHasScope } from '../scope'
+import { requireScope, expandScopes, userHasScope } from '../scope.js'
 
 describe('expandScopes', () => {
   it('expands case.owner to include write and read', () => {

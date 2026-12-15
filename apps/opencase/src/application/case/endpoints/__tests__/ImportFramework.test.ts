@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ImportFramework } from '../ImportFramework'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { CaseApiClient } from '../../../../infrastructure/http/CaseApiClient'
-import { JsonSchemaValidator } from '../../../../infrastructure/validation/JsonSchemaValidator'
+import { ImportFramework } from '../ImportFramework.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { CaseApiClient } from '../../../../infrastructure/http/CaseApiClient.js'
+import { JsonSchemaValidator } from '../../../../infrastructure/validation/JsonSchemaValidator.js'
 
 describe('ImportFramework', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

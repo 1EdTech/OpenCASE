@@ -1,4 +1,4 @@
-import { CgeAuthClient } from '../CgeAuthClient'
+import { CgeAuthClient } from '../CgeAuthClient.js'
 
 describe('CgeAuthClient', () => {
   const originalFetch = global.fetch

@@ -1,8 +1,8 @@
-import type { CFPackageRepository } from '../ports/CFPackageRepository'
-import { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { CFPackage } from '../../../domain/case/entities/CFPackage'
-import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { assertDocumentMutable } from '../services/assertDocumentMutable'
+import type { CFPackageRepository } from '../ports/CFPackageRepository.js'
+import { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { CFPackage } from '../../../domain/case/entities/CFPackage.js'
+import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { assertDocumentMutable } from '../services/assertDocumentMutable.js'
 
 export interface DeleteCFAssociationCommand {
   tenantId: TenantId

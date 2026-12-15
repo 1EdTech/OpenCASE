@@ -1,5 +1,5 @@
-import type { CFPackage } from '../../../domain/case/entities/CFPackage'
-import type { CaseVersion, SourcedId, TenantId } from '../../../domain/case/value-objects/Identifiers'
+import type { CFPackage } from '../../../domain/case/entities/CFPackage.js'
+import type { CaseVersion, SourcedId, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
 
 export interface CFPackageRepository {
   /** `storageKey` — never a public identifier; resolve via FileFrameworkStore first. */

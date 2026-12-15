@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { requireMatchingTenant } from '../tenantAccess'
+import { requireMatchingTenant } from '../tenantAccess.js'
 
 describe('requireMatchingTenant', () => {
   it('returns tenantId when JWT and URL match', () => {

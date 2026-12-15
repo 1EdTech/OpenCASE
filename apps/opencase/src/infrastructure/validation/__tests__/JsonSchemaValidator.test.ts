@@ -1,4 +1,4 @@
-import { JsonSchemaValidator } from '../JsonSchemaValidator';
+import { JsonSchemaValidator } from '../JsonSchemaValidator.js';
 
 describe('JsonSchemaValidator', () => {
   let validator: JsonSchemaValidator;

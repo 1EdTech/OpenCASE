@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { OpenAPISpecGenerator } from './OpenAPISpecGenerator'
+import { OpenAPISpecGenerator } from './OpenAPISpecGenerator.js'
 
 export type SwaggerCaseVersion = '1.0' | '1.1'
 

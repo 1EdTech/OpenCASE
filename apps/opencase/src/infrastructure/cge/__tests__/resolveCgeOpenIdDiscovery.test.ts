@@ -1,4 +1,4 @@
-import { normalizeOpenIdDiscoveryUrl, resolveCgeOpenIdDiscovery } from '../resolveCgeOpenIdDiscovery'
+import { normalizeOpenIdDiscoveryUrl, resolveCgeOpenIdDiscovery } from '../resolveCgeOpenIdDiscovery.js'
 
 describe('normalizeOpenIdDiscoveryUrl', () => {
   it('appends well-known path to realm issuer URLs', () => {

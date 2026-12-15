@@ -1,69 +1,86 @@
 export interface AppConfig {
-  httpPort: number;
-  caseDataDir: string;
-  /**
-   * OIDC issuer URL (Keycloak realm issuer), e.g. http://localhost:3000/realms/opencase
-   * This is the external URL that appears in JWT tokens (iss claim).
-   */
-  oidcIssuerUrl: string;
-  /**
-   * Optional internal URL for fetching JWKS (when running behind a reverse proxy).
-   * e.g. http://keycloak:8080/realms/opencase for internal Docker network access.
-   * If not set, uses oidcIssuerUrl.
-   */
-  oidcJwksFetchUrl?: string;
-  /**
-   * Client-per-tenant convention: client_id (and typically token azp) is `${oidcClientIdPrefix}${tenantId}`
-   */
-  oidcClientIdPrefix: string;
-
-  // Keycloak Admin API (used for tenant bootstrap)
-  keycloakBaseUrl: string;
-  keycloakRealm: string;
-  keycloakAdminRealm: string;
-  keycloakAdminClientId: string;
-  keycloakAdminClientSecret?: string;
-  keycloakAdminUsername?: string;
-  keycloakAdminPassword?: string;
-
-  // Defaults used when creating new SPA clients per tenant
-  keycloakSpaRedirectUris: string[];
-  keycloakSpaWebOrigins: string[];
-
-  // Optional bootstrap for initial access to /management/tenants (case.admin)
-  keycloakBootstrapSystemAdmin: boolean;
-  keycloakSystemAdminEmail: string;
-  keycloakSystemAdminPassword: string;
-
-  // SMTP for Keycloak email delivery (forgot-password, etc.)
-  smtpHost?: string;
-  smtpPort?: string;
-  smtpFrom?: string;
-
-  // Keycloak realm SSL enforcement ('none' for HTTP dev, 'external' for production HTTPS)
-  keycloakRealmSslRequired: 'none' | 'external' | 'all';
-
-  /** The OpenCASE tenant (the part after the client id prefix in Keycloak). */
-  defaultTenantId: string;
+  httpPort: number
+  caseDataDir: string
 
   /**
-   * Access-token claim from federated IdP (Auth0) carrying the organization id.
-   * Unused: CASE Global identifies the org from its API key, not this claim. Candidate for removal.
+   * Public base URL of this deployment (scheme + host [+ port]), no trailing slash.
+   * Used as Better Auth baseURL and to derive the CASE resource audience.
    */
-  ssoOrgClaim: string;
+  publicBaseUrl: string
+
+  /**
+   * Better Auth secret (≥32 characters). Falls back to ADMIN_PASSWORD-derived value in non-prod.
+   */
+  authSecret: string
+
+  /**
+   * SQLite file for Better Auth (users, sessions, orgs, OAuth clients, SSO providers).
+   */
+  authDatabasePath: string
+
+  /**
+   * Absolute resource identifier used as JWT `aud` for the CASE API (RFC 8707).
+   * Defaults to `${publicBaseUrl}/ims/case`.
+   */
+  authCaseResource: string
+
+  /**
+   * Issuer URL embedded in access tokens — `${publicBaseUrl}/api/auth`.
+   */
+  oidcIssuerUrl: string
+
+  /**
+   * Optional internal URL for fetching JWKS (same-process default is public issuer + /jwks).
+   */
+  oidcJwksFetchUrl?: string
+
+  /** Trusted browser origins for Better Auth CORS / CSRF (CSV). */
+  authTrustedOrigins: string[]
+
+  // Optional bootstrap for initial system admin
+  authBootstrapSystemAdmin: boolean
+  authSystemAdminEmail: string
+  authSystemAdminPassword: string
+
+  // SMTP for password-reset emails
+  smtpHost?: string
+  smtpPort?: string
+  smtpFrom?: string
+
+  /** Default tenant (organization slug). */
+  defaultTenantId: string
+
+  /**
+   * @deprecated Unused. Kept briefly for env compatibility.
+   */
+  ssoOrgClaim: string
 
   /** CGE OAuth token endpoint (client_credentials). */
-  cgeTokenUrl: string;
+  cgeTokenUrl: string
   /** CGE coalition API base URL (e.g. https://cge.example.com). */
-  cgeApiBaseUrl: string;
+  cgeApiBaseUrl: string
   /**
    * Encryption key for per-tenant CGE client secrets at rest.
    * Required to store credentials (PUT).
    */
-  cgeCredentialsEncryptionKey?: string;
+  cgeCredentialsEncryptionKey?: string
 }
 
-export function loadConfig(): AppConfig {
+function derivePublicBaseUrl (): string {
+  if (process.env.PUBLIC_BASE_URL?.trim()) {
+    return process.env.PUBLIC_BASE_URL.trim().replace(/\/$/, '')
+  }
+  // Legacy compose used OPENCASE_SCHEME + OPENCASE_HOSTNAME + optional port suffix
+  const scheme = process.env.OPENCASE_SCHEME ?? 'http'
+  const host = process.env.OPENCASE_HOSTNAME ?? 'localhost'
+  const portSuffix = process.env.OPENCASE_PORT_SUFFIX ?? ''
+  if (host === 'localhost' && !process.env.OPENCASE_HOSTNAME) {
+    return `http://localhost:${process.env.PORT ?? 8080}`
+  }
+  return `${scheme}://${host}${portSuffix}`
+}
+
+export function loadConfig (): AppConfig {
   const parseCsv = (value: string | undefined): string[] =>
     (value ?? '')
       .split(',')
@@ -71,37 +88,46 @@ export function loadConfig(): AppConfig {
       .filter(Boolean)
 
   const isProduction = (process.env.NODE_ENV ?? '').toLowerCase() === 'production'
+  const publicBaseUrl = derivePublicBaseUrl()
+  const adminPassword = process.env.ADMIN_PASSWORD ?? 'admin'
+  const authSecret =
+    process.env.BETTER_AUTH_SECRET ??
+    process.env.AUTH_SECRET ??
+    (isProduction ? '' : `dev-only-${adminPassword}-opencase-auth-secret-32c`)
+
+  if (!authSecret || authSecret.length < 32) {
+    throw new Error('BETTER_AUTH_SECRET (or AUTH_SECRET) must be set to at least 32 characters')
+  }
+
+  const authCaseResource =
+    process.env.AUTH_CASE_RESOURCE?.trim() || `${publicBaseUrl}/ims/case`
+
+  const trusted = parseCsv(process.env.AUTH_TRUSTED_ORIGINS)
+  if (trusted.length === 0) {
+    trusted.push(publicBaseUrl)
+    if (!isProduction) {
+      trusted.push('http://localhost:5173', 'http://localhost:3000', publicBaseUrl)
+    }
+  }
 
   return {
     httpPort: Number(process.env.PORT ?? 8080),
     caseDataDir: process.env.CASE_DATA_DIR ?? 'data',
-    oidcIssuerUrl: process.env.OIDC_ISSUER_URL ?? 'http://localhost:8081/realms/opencase',
+    publicBaseUrl,
+    authSecret,
+    authDatabasePath: process.env.AUTH_DATABASE_PATH ?? 'data/auth.sqlite',
+    authCaseResource,
+    oidcIssuerUrl: process.env.OIDC_ISSUER_URL ?? `${publicBaseUrl}/api/auth`,
     oidcJwksFetchUrl: process.env.OIDC_JWKS_FETCH_URL,
-    oidcClientIdPrefix: process.env.OIDC_CLIENT_ID_PREFIX ?? 'tenant-',
+    authTrustedOrigins: [...new Set(trusted)],
 
-    keycloakBaseUrl: process.env.KEYCLOAK_BASE_URL ?? 'http://localhost:8081',
-    keycloakRealm: process.env.KEYCLOAK_REALM ?? 'opencase',
-    keycloakAdminRealm: process.env.KEYCLOAK_ADMIN_REALM ?? 'master',
-    keycloakAdminClientId: process.env.KEYCLOAK_ADMIN_CLIENT_ID ?? 'admin-cli',
-    keycloakAdminClientSecret: process.env.KEYCLOAK_ADMIN_CLIENT_SECRET,
-    // Dev default matches docker-compose Keycloak defaults; override in production.
-    keycloakAdminUsername: process.env.KEYCLOAK_ADMIN_USERNAME ?? 'admin',
-    keycloakAdminPassword: process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin',
+    authBootstrapSystemAdmin: (process.env.AUTH_BOOTSTRAP_SYSTEM_ADMIN ?? (isProduction ? 'false' : 'true')) === 'true',
+    authSystemAdminEmail: process.env.AUTH_SYSTEM_ADMIN_EMAIL ?? process.env.KEYCLOAK_SYSTEM_ADMIN_EMAIL ?? 'system-admin@local',
+    authSystemAdminPassword: process.env.AUTH_SYSTEM_ADMIN_PASSWORD ?? process.env.KEYCLOAK_SYSTEM_ADMIN_PASSWORD ?? adminPassword,
 
-    keycloakSpaRedirectUris: parseCsv(process.env.KEYCLOAK_SPA_REDIRECT_URIS ?? 'http://localhost:3000/*'),
-    keycloakSpaWebOrigins: parseCsv(process.env.KEYCLOAK_SPA_WEB_ORIGINS ?? 'http://localhost:3000'),
-
-    // Default to true for local/dev so a usable initial client+user exists without extra env setup.
-    keycloakBootstrapSystemAdmin: (process.env.KEYCLOAK_BOOTSTRAP_SYSTEM_ADMIN ?? (isProduction ? 'false' : 'true')) === 'true',
-    keycloakSystemAdminEmail: process.env.KEYCLOAK_SYSTEM_ADMIN_EMAIL ?? 'system-admin@local',
-    keycloakSystemAdminPassword: process.env.KEYCLOAK_SYSTEM_ADMIN_PASSWORD ?? 'admin',
-
-    // SMTP — defaults to 'mailpit' for Docker Compose dev environment
     smtpHost: process.env.SMTP_HOST ?? (isProduction ? undefined : 'mailpit'),
     smtpPort: process.env.SMTP_PORT ?? '1025',
     smtpFrom: process.env.SMTP_FROM ?? 'noreply@opencase.local',
-
-    keycloakRealmSslRequired: (process.env.KEYCLOAK_SSL_REQUIRED ?? (isProduction ? 'external' : 'none')) as 'none' | 'external' | 'all',
 
     defaultTenantId: process.env.DEFAULT_TENANT_ID?.trim() || 'system',
 
@@ -110,6 +136,5 @@ export function loadConfig(): AppConfig {
     cgeTokenUrl: process.env.CGE_TOKEN_URL ?? '',
     cgeApiBaseUrl: process.env.CGE_API_BASE_URL ?? '',
     cgeCredentialsEncryptionKey: process.env.CGE_CREDENTIALS_ENCRYPTION_KEY,
-  };
+  }
 }
-

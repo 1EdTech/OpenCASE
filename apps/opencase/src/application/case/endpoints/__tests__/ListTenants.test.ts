@@ -1,4 +1,4 @@
-import { ListTenants } from '../ListTenants'
+import { ListTenants } from '../ListTenants.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 

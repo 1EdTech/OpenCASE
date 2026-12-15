@@ -1,11 +1,11 @@
-import { GetCFPackage } from '../GetCFPackage';
-import { CFPackageRepository } from '../../ports/CFPackageRepository';
-import { CFPackage } from '../../../../domain/case/entities/CFPackage';
-import { CFDocument } from '../../../../domain/case/entities/CFDocument';
-import { CFItem } from '../../../../domain/case/entities/CFItem';
-import { CFAssociation } from '../../../../domain/case/entities/CFAssociation';
-import { CFRubric } from '../../../../domain/case/entities/CFRubric';
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFPackage } from '../GetCFPackage.js';
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js';
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js';
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js';
+import { CFItem } from '../../../../domain/case/entities/CFItem.js';
+import { CFAssociation } from '../../../../domain/case/entities/CFAssociation.js';
+import { CFRubric } from '../../../../domain/case/entities/CFRubric.js';
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('GetCFPackage', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>;

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { GetAllCFDocumentsControllerV1p1 } from '../GetAllCFDocumentsController'
-import { GetAllCFDocuments } from '../../../../../../application/case/endpoints/GetAllCFDocuments'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { GetAllCFDocumentsControllerV1p1 } from '../GetAllCFDocumentsController.js'
+import { GetAllCFDocuments } from '../../../../../../application/case/endpoints/GetAllCFDocuments.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('GetAllCFDocumentsControllerV1p1', () => {
   let controller: GetAllCFDocumentsControllerV1p1

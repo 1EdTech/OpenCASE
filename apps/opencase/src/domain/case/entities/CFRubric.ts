@@ -1,5 +1,5 @@
-import { CaseVersion, SourcedId, TenantId } from '../value-objects/Identifiers'
-import { LinkData, LinkDataHelper, UrnCaseUriHelper } from '../value-objects/LinkData'
+import { CaseVersion, SourcedId, TenantId } from '../value-objects/Identifiers.js'
+import { LinkData, LinkDataHelper, UrnCaseUriHelper } from '../value-objects/LinkData.js'
 
 export interface CFRubricProps {
   tenantId: TenantId

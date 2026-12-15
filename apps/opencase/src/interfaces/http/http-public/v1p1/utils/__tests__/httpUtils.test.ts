@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { applyQueryToArray, setPaginationHeaders, stripExtensions, stripOpenCaseExtensions } from '../httpUtils'
+import { applyQueryToArray, setPaginationHeaders, stripExtensions, stripOpenCaseExtensions } from '../httpUtils.js'
 
 describe('stripOpenCaseExtensions', () => {
   it('removes only ext:opencase and keeps other extensions on every entity in a package', () => {

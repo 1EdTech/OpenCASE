@@ -1,5 +1,5 @@
-import { GetAllCFDocuments } from '../GetAllCFDocuments'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetAllCFDocuments } from '../GetAllCFDocuments.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('GetAllCFDocuments', () => {
   let mockStore: jest.Mocked<FileFrameworkStore>

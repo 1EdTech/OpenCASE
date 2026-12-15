@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { logger } from '../../../infrastructure/logging/Logger'
-import { buildDefaultDefinitionsIndex } from '../../../domain/case/seed/defaultLicenses'
+import { logger } from '../../../infrastructure/logging/Logger.js'
+import { buildDefaultDefinitionsIndex } from '../../../domain/case/seed/defaultLicenses.js'
 
 export interface CreateTenantCommand {
   baseDataDir: string

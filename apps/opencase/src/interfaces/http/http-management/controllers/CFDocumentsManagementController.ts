@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { type Request, type Response } from 'express'
-import { type UpdateCFDocument } from '../../../../application/case/endpoints/UpdateCFDocument'
-import { type DeleteCFDocument } from '../../../../application/case/endpoints/DeleteCFDocument'
-import { getParam } from '../../utils/expressParams'
-import { getCaseVersion } from '../../utils/caseVersion'
+import { type UpdateCFDocument } from '../../../../application/case/endpoints/UpdateCFDocument.js'
+import { type DeleteCFDocument } from '../../../../application/case/endpoints/DeleteCFDocument.js'
+import { getParam } from '../../utils/expressParams.js'
+import { getCaseVersion } from '../../utils/caseVersion.js'
 
 export class CFDocumentsManagementController {
   constructor (

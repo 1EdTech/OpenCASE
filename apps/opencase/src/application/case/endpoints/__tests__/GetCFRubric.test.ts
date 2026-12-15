@@ -1,9 +1,9 @@
-import { GetCFRubric } from '../GetCFRubric'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFRubric } from '../../../../domain/case/entities/CFRubric'
+import { GetCFRubric } from '../GetCFRubric.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFRubric } from '../../../../domain/case/entities/CFRubric.js'
 
 describe('GetCFRubric', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

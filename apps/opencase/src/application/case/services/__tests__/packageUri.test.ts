@@ -1,4 +1,4 @@
-import { buildCFPackageURI, deriveSourcePackageURI, getOpenCaseExtension } from '../packageUri'
+import { buildCFPackageURI, deriveSourcePackageURI, getOpenCaseExtension } from '../packageUri.js'
 
 describe('buildCFPackageURI (CGE-59)', () => {
   const source = 'https://standards.example.org/ims/case/v1p1/CFPackages/doc-1'

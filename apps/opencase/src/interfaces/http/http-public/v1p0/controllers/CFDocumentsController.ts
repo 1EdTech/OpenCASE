@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express'
-import { GetCFDocument } from '../../../../../application/case/endpoints/GetCFDocument'
-import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter'
-import { absolutizeCaseUris, applyFieldSelectionToEntity, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils'
-import { getParam } from '../../../utils/expressParams'
-import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFDocument } from '../../../../../application/case/endpoints/GetCFDocument.js'
+import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter.js'
+import { absolutizeCaseUris, applyFieldSelectionToEntity, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, stripExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils.js'
+import { getParam } from '../../../utils/expressParams.js'
+import type { FileFrameworkStore } from '../../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 export class CFDocumentsControllerV1p0 {
   constructor (

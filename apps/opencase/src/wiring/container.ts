@@ -1,85 +1,91 @@
-import { loadConfig, type AppConfig } from '../infrastructure/config/Config'
-import { logger } from '../infrastructure/logging/Logger'
-import { OidcJwtVerifier } from '../infrastructure/auth/OidcJwtVerifier'
+import { loadConfig, type AppConfig } from '../infrastructure/config/Config.js'
+import { logger } from '../infrastructure/logging/Logger.js'
+import { OidcJwtVerifier } from '../infrastructure/auth/OidcJwtVerifier.js'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { FileFrameworkStore } from '../infrastructure/persistence/file/FileFrameworkStore'
-import { FileCFPackageRepository } from '../infrastructure/persistence/file/FileCFPackageRepository'
-import { CreateFramework } from '../application/case/endpoints/CreateFramework'
-import { ImportFramework } from '../application/case/endpoints/ImportFramework'
-import { ImportCgeCachedFramework } from '../application/cge/endpoints/ImportCgeCachedFramework'
-import { SearchCachedFrameworkItems } from '../application/cge/endpoints/SearchCachedFrameworkItems'
-import { GetCFPackage } from '../application/case/endpoints/GetCFPackage'
-import { GetCFDocument } from '../application/case/endpoints/GetCFDocument'
-import { GetAllCFDocuments } from '../application/case/endpoints/GetAllCFDocuments'
-import { GetCFItem } from '../application/case/endpoints/GetCFItem'
-import { GetCFAssociation } from '../application/case/endpoints/GetCFAssociation'
-import { GetCFItemAssociations } from '../application/case/endpoints/GetCFItemAssociations'
-import { GetCFRubric } from '../application/case/endpoints/GetCFRubric'
-import { GetCFSubject } from '../application/case/endpoints/GetCFSubject'
-import { GetCFConcept } from '../application/case/endpoints/GetCFConcept'
-import { GetCFAssociationGrouping } from '../application/case/endpoints/GetCFAssociationGrouping'
-import { GetCFItemType } from '../application/case/endpoints/GetCFItemType'
-import { GetCFLicense } from '../application/case/endpoints/GetCFLicense'
-import { UpdateCFDocument } from '../application/case/endpoints/UpdateCFDocument'
-import { UpdateCFItem } from '../application/case/endpoints/UpdateCFItem'
-import { UpdateCFAssociation } from '../application/case/endpoints/UpdateCFAssociation'
-import { DeleteCFDocument } from '../application/case/endpoints/DeleteCFDocument'
-import { RestoreFramework } from '../application/case/endpoints/RestoreFramework'
-import { DeleteCFItem } from '../application/case/endpoints/DeleteCFItem'
-import { LookupItemDocuments } from '../application/case/endpoints/LookupItemDocuments'
-import { DeleteCFAssociation } from '../application/case/endpoints/DeleteCFAssociation'
-import { CFPackagesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFPackagesController'
-import { CFDocumentsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFDocumentsController'
-import { GetAllCFDocumentsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/GetAllCFDocumentsController'
-import { CFItemsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemsController'
-import { CFAssociationsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFAssociationsController'
-import { CFItemAssociationsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemAssociationsController'
-import { CFRubricsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFRubricsController'
-import { CFSubjectsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFSubjectsController'
-import { CFConceptsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFConceptsController'
-import { CFAssociationGroupingsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFAssociationGroupingsController'
-import { CFItemTypesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemTypesController'
-import { CFLicensesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFLicensesController'
-import { DiscoveryControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/DiscoveryController'
-import { CFPackagesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFPackagesController'
-import { CFDocumentsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFDocumentsController'
-import { GetAllCFDocumentsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/GetAllCFDocumentsController'
-import { CFItemsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemsController'
-import { CFAssociationsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFAssociationsController'
-import { CFItemAssociationsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemAssociationsController'
-import { CFRubricsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFRubricsController'
-import { CFSubjectsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFSubjectsController'
-import { CFConceptsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFConceptsController'
-import { CFAssociationGroupingsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFAssociationGroupingsController'
-import { CFItemTypesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemTypesController'
-import { CFLicensesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFLicensesController'
-import { DiscoveryControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/DiscoveryController'
-import { CFDocumentsManagementController } from '../interfaces/http/http-management/controllers/CFDocumentsManagementController'
-import { CFItemsManagementController } from '../interfaces/http/http-management/controllers/CFItemsManagementController'
-import { CFAssociationsManagementController } from '../interfaces/http/http-management/controllers/CFAssociationsManagementController'
-import { CFPackagesManagementController } from '../interfaces/http/http-management/controllers/CFPackagesManagementController'
-import { TenantsManagementController } from '../interfaces/http/http-management/controllers/TenantsManagementController'
-import { ApiKeysManagementController } from '../interfaces/http/http-management/controllers/ApiKeysManagementController'
-import { MembersManagementController } from '../interfaces/http/http-management/controllers/MembersManagementController'
-import { CgeManagementController } from '../interfaces/http/http-management/controllers/CgeManagementController'
-import { ListFrameworks } from '../application/case/endpoints/ListFrameworks'
-import { ListTenants } from '../application/case/endpoints/ListTenants'
-import { CreateTenant } from '../application/case/endpoints/CreateTenant'
-import { CaseApiClient } from '../infrastructure/http/CaseApiClient'
-import { JsonSchemaValidator } from '../infrastructure/validation/JsonSchemaValidator'
-import { KeycloakAdminClient } from '../infrastructure/keycloak/KeycloakAdminClient'
-import { KeycloakTenantProvisioner } from '../infrastructure/keycloak/KeycloakTenantProvisioner'
-import { FileCgeCredentialsStore } from '../infrastructure/cge/FileCgeCredentialsStore'
-import { CgeAuthClient } from '../infrastructure/cge/CgeAuthClient'
-import { CgeApiClient } from '../infrastructure/cge/CgeApiClient'
+import { dirname, join } from 'node:path'
+import { FileFrameworkStore } from '../infrastructure/persistence/file/FileFrameworkStore.js'
+import { FileCFPackageRepository } from '../infrastructure/persistence/file/FileCFPackageRepository.js'
+import { CreateFramework } from '../application/case/endpoints/CreateFramework.js'
+import { ImportFramework } from '../application/case/endpoints/ImportFramework.js'
+import { ImportCgeCachedFramework } from '../application/cge/endpoints/ImportCgeCachedFramework.js'
+import { SearchCachedFrameworkItems } from '../application/cge/endpoints/SearchCachedFrameworkItems.js'
+import { GetCFPackage } from '../application/case/endpoints/GetCFPackage.js'
+import { GetCFDocument } from '../application/case/endpoints/GetCFDocument.js'
+import { GetAllCFDocuments } from '../application/case/endpoints/GetAllCFDocuments.js'
+import { GetCFItem } from '../application/case/endpoints/GetCFItem.js'
+import { GetCFAssociation } from '../application/case/endpoints/GetCFAssociation.js'
+import { GetCFItemAssociations } from '../application/case/endpoints/GetCFItemAssociations.js'
+import { GetCFRubric } from '../application/case/endpoints/GetCFRubric.js'
+import { GetCFSubject } from '../application/case/endpoints/GetCFSubject.js'
+import { GetCFConcept } from '../application/case/endpoints/GetCFConcept.js'
+import { GetCFAssociationGrouping } from '../application/case/endpoints/GetCFAssociationGrouping.js'
+import { GetCFItemType } from '../application/case/endpoints/GetCFItemType.js'
+import { GetCFLicense } from '../application/case/endpoints/GetCFLicense.js'
+import { UpdateCFDocument } from '../application/case/endpoints/UpdateCFDocument.js'
+import { UpdateCFItem } from '../application/case/endpoints/UpdateCFItem.js'
+import { UpdateCFAssociation } from '../application/case/endpoints/UpdateCFAssociation.js'
+import { DeleteCFDocument } from '../application/case/endpoints/DeleteCFDocument.js'
+import { RestoreFramework } from '../application/case/endpoints/RestoreFramework.js'
+import { DeleteCFItem } from '../application/case/endpoints/DeleteCFItem.js'
+import { LookupItemDocuments } from '../application/case/endpoints/LookupItemDocuments.js'
+import { DeleteCFAssociation } from '../application/case/endpoints/DeleteCFAssociation.js'
+import { CFPackagesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFPackagesController.js'
+import { CFDocumentsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFDocumentsController.js'
+import { GetAllCFDocumentsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/GetAllCFDocumentsController.js'
+import { CFItemsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemsController.js'
+import { CFAssociationsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFAssociationsController.js'
+import { CFItemAssociationsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemAssociationsController.js'
+import { CFRubricsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFRubricsController.js'
+import { CFSubjectsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFSubjectsController.js'
+import { CFConceptsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFConceptsController.js'
+import { CFAssociationGroupingsControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFAssociationGroupingsController.js'
+import { CFItemTypesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFItemTypesController.js'
+import { CFLicensesControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/CFLicensesController.js'
+import { DiscoveryControllerV1p0 } from '../interfaces/http/http-public/v1p0/controllers/DiscoveryController.js'
+import { CFPackagesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFPackagesController.js'
+import { CFDocumentsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFDocumentsController.js'
+import { GetAllCFDocumentsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/GetAllCFDocumentsController.js'
+import { CFItemsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemsController.js'
+import { CFAssociationsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFAssociationsController.js'
+import { CFItemAssociationsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemAssociationsController.js'
+import { CFRubricsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFRubricsController.js'
+import { CFSubjectsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFSubjectsController.js'
+import { CFConceptsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFConceptsController.js'
+import { CFAssociationGroupingsControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFAssociationGroupingsController.js'
+import { CFItemTypesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFItemTypesController.js'
+import { CFLicensesControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/CFLicensesController.js'
+import { DiscoveryControllerV1p1 } from '../interfaces/http/http-public/v1p1/controllers/DiscoveryController.js'
+import { CFDocumentsManagementController } from '../interfaces/http/http-management/controllers/CFDocumentsManagementController.js'
+import { CFItemsManagementController } from '../interfaces/http/http-management/controllers/CFItemsManagementController.js'
+import { CFAssociationsManagementController } from '../interfaces/http/http-management/controllers/CFAssociationsManagementController.js'
+import { CFPackagesManagementController } from '../interfaces/http/http-management/controllers/CFPackagesManagementController.js'
+import { TenantsManagementController } from '../interfaces/http/http-management/controllers/TenantsManagementController.js'
+import { ApiKeysManagementController } from '../interfaces/http/http-management/controllers/ApiKeysManagementController.js'
+import { MembersManagementController } from '../interfaces/http/http-management/controllers/MembersManagementController.js'
+import { CgeManagementController } from '../interfaces/http/http-management/controllers/CgeManagementController.js'
+import { ListFrameworks } from '../application/case/endpoints/ListFrameworks.js'
+import { ListTenants } from '../application/case/endpoints/ListTenants.js'
+import { CreateTenant } from '../application/case/endpoints/CreateTenant.js'
+import { CaseApiClient } from '../infrastructure/http/CaseApiClient.js'
+import { JsonSchemaValidator } from '../infrastructure/validation/JsonSchemaValidator.js'
+import { createAuth } from '../infrastructure/auth/createAuth.js'
+import { AuthDirectory } from '../infrastructure/auth/AuthDirectory.js'
+import { SsoManagementController } from '../interfaces/http/http-management/controllers/SsoManagementController.js'
+import { FileCgeCredentialsStore } from '../infrastructure/cge/FileCgeCredentialsStore.js'
+import { CgeAuthClient } from '../infrastructure/cge/CgeAuthClient.js'
+import { CgeApiClient } from '../infrastructure/cge/CgeApiClient.js'
+import type { AuthInstance } from '../infrastructure/auth/createAuth.js'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export interface Container {
   config: AppConfig
   logger: typeof logger
   jwtVerifier: OidcJwtVerifier
   store: FileFrameworkStore
-  keycloakAdmin: KeycloakAdminClient
+  auth: AuthInstance
+  authDirectory: AuthDirectory
   controllers: {
     v1p0: {
       cfPackages: CFPackagesControllerV1p0
@@ -119,18 +125,19 @@ export interface Container {
       tenants: TenantsManagementController
       apiKeys: ApiKeysManagementController
       members: MembersManagementController
+      sso: SsoManagementController
       cge: CgeManagementController
     }
   }
 }
 
-export async function buildContainer(): Promise<Container> {
+export async function buildContainer (): Promise<Container> {
   const config = loadConfig()
 
   const jwtVerifier = new OidcJwtVerifier({
     issuerUrl: config.oidcIssuerUrl,
-    clientIdPrefix: config.oidcClientIdPrefix,
-    jwksFetchUrl: config.oidcJwksFetchUrl
+    audience: config.authCaseResource,
+    jwksFetchUrl: config.oidcJwksFetchUrl ?? `${config.oidcIssuerUrl}/jwks`,
   })
 
   // Initialize CASE services
@@ -315,56 +322,51 @@ export async function buildContainer(): Promise<Container> {
   // Initialize management commands
   const listFrameworks = new ListFrameworks(store)
   const listTenants = new ListTenants()
-  const keycloakAdmin = new KeycloakAdminClient({
-    baseUrl: config.keycloakBaseUrl,
-    realm: config.keycloakRealm,
-    adminRealm: config.keycloakAdminRealm,
-    clientId: config.keycloakAdminClientId,
-    clientSecret: config.keycloakAdminClientSecret,
-    username: config.keycloakAdminUsername,
-    password: config.keycloakAdminPassword
-  })
-  const keycloakTenantProvisioner = new KeycloakTenantProvisioner(keycloakAdmin, {
-    realm: config.keycloakRealm,
-    clientIdPrefix: config.oidcClientIdPrefix,
-    spaRedirectUris: config.keycloakSpaRedirectUris,
-    spaWebOrigins: config.keycloakSpaWebOrigins,
-    bootstrapSystemAdmin: config.keycloakBootstrapSystemAdmin,
-    systemAdminEmail: config.keycloakSystemAdminEmail,
-    systemAdminPassword: config.keycloakSystemAdminPassword,
-    smtpHost: config.smtpHost,
-    smtpPort: config.smtpPort,
-    smtpFrom: config.smtpFrom,
+
+  // Better Auth (users, orgs/tenants, OAuth clients, SSO) — in-process, SQLite-backed
+  let authDirectoryRef: AuthDirectory | null = null
+  const auth = createAuth({
+    baseURL: config.publicBaseUrl,
+    secret: config.authSecret,
+    databasePath: config.authDatabasePath,
+    caseResource: config.authCaseResource,
+    trustedOrigins: config.authTrustedOrigins,
+    extraTrustedOrigins: async () => {
+      if (!authDirectoryRef) return []
+      return await authDirectoryRef.listRegisteredSsoIssuerOrigins()
+    },
+    resolveMemberRole: async (userId, organizationId) => {
+      if (!authDirectoryRef) return null
+      return await authDirectoryRef.resolveMemberRole(userId, organizationId)
+    },
+    sendResetPassword: config.smtpHost
+      ? async ({ to, url }) => {
+          // Minimal SMTP via nodeless fetch to Mailpit HTTP API is not used;
+          // log the reset URL in dev so Mailpit-less setups still work.
+          logger.info({ to, url }, 'Password reset email (configure SMTP transport for production delivery)')
+        }
+      : undefined,
   })
 
-  // Keycloak bootstrap with retry logic (wait for Keycloak to be ready)
-  const maxRetries = 30
-  const retryDelayMs = 2000
-  let keycloakReady = false
-  
-  for (let attempt = 1; attempt <= maxRetries && !keycloakReady; attempt++) {
-    try {
-      await keycloakAdmin.ensureRealmExists()
-      await keycloakAdmin.ensureMemberRoleProvisionedAttribute()
-      await keycloakTenantProvisioner.bootstrapSystemAdmin()
-      const tenantClient = await keycloakAdmin.findClientByClientIdPublic(
-        OidcJwtVerifier.computeTenantClientId(config.oidcClientIdPrefix, config.defaultTenantId)
-      )
-      if (tenantClient) await keycloakAdmin.normalizeMemberRoleMappings(tenantClient.id)
-      await keycloakAdmin.setRealmSslRequired(config.keycloakRealm, config.keycloakRealmSslRequired)
-      await keycloakAdmin.setRealmSslRequired(config.keycloakAdminRealm, config.keycloakRealmSslRequired)
-      keycloakReady = true
-      logger.info('Keycloak bootstrap completed successfully')
-    } catch (error: any) {
-      if (attempt < maxRetries) {
-        logger.info({ attempt, maxRetries, error: error?.message }, `Waiting for Keycloak to be ready (attempt ${attempt}/${maxRetries})...`)
-        await new Promise(resolve => setTimeout(resolve, retryDelayMs))
-      } else {
-        logger.warn({ error: error?.message }, 'Keycloak bootstrap failed after max retries (continuing without bootstrap)')
-      }
-    }
+  const authDirectory = new AuthDirectory(auth, {
+    caseResource: config.authCaseResource,
+    defaultTenantId: config.defaultTenantId,
+    bootstrapSystemAdmin: config.authBootstrapSystemAdmin,
+    systemAdminEmail: config.authSystemAdminEmail,
+    systemAdminPassword: config.authSystemAdminPassword,
+  })
+  authDirectoryRef = authDirectory
+
+  try {
+    await authDirectory.bootstrap()
+    logger.info('Auth bootstrap completed successfully')
+  } catch (error: any) {
+    logger.warn({ error: error?.message }, 'Auth bootstrap failed (continuing)')
   }
-  const createTenant = new CreateTenant(keycloakTenantProvisioner)
+
+  const createTenant = new CreateTenant({
+    provisionTenant: (tenantId) => authDirectory.provisionTenant(tenantId),
+  })
 
   // Initialize management controllers
   const cfDocumentsManagementController = new CFDocumentsManagementController(
@@ -394,14 +396,13 @@ export async function buildContainer(): Promise<Container> {
     config.caseDataDir
   )
 
-  const apiKeysManagementController = new ApiKeysManagementController(keycloakAdmin, {
-    clientIdPrefix: config.oidcClientIdPrefix
+  const apiKeysManagementController = new ApiKeysManagementController(authDirectory)
+
+  const membersManagementController = new MembersManagementController(authDirectory, {
+    defaultTenantId: config.defaultTenantId,
   })
 
-  const membersManagementController = new MembersManagementController(keycloakAdmin, {
-    clientIdPrefix: config.oidcClientIdPrefix,
-    defaultTenantId: config.defaultTenantId
-  })
+  const ssoManagementController = new SsoManagementController(authDirectory)
 
   const cgeCredentialsStore = new FileCgeCredentialsStore(
     config.caseDataDir,
@@ -427,7 +428,8 @@ export async function buildContainer(): Promise<Container> {
     logger,
     jwtVerifier,
     store,
-    keycloakAdmin,
+    auth,
+    authDirectory,
     controllers: {
       v1p0: {
         cfPackages: cfPackagesControllerV1p0,
@@ -467,6 +469,7 @@ export async function buildContainer(): Promise<Container> {
         tenants: tenantsManagementController,
         apiKeys: apiKeysManagementController,
         members: membersManagementController,
+        sso: ssoManagementController,
         cge: cgeManagementController
       }
     }

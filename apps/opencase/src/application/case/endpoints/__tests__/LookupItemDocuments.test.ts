@@ -1,5 +1,5 @@
-import { LookupItemDocuments } from '../LookupItemDocuments'
-import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { LookupItemDocuments } from '../LookupItemDocuments.js'
+import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('LookupItemDocuments', () => {
   const tenantId = 'test-tenant'

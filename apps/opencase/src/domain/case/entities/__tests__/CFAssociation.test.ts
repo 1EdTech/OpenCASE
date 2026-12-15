@@ -1,5 +1,5 @@
-import { CFAssociation } from '../CFAssociation';
-import { CaseVersion, TenantId } from '../../value-objects/Identifiers';
+import { CFAssociation } from '../CFAssociation.js';
+import { CaseVersion, TenantId } from '../../value-objects/Identifiers.js';
 
 describe('CFAssociation', () => {
   const tenantId: TenantId = 'test-tenant';

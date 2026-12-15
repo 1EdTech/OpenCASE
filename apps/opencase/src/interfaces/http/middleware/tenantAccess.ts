@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { getParam } from '../utils/expressParams'
+import { getParam } from '../utils/expressParams.js'
 
 /**
  * Validate that the JWT tenantId matches the URL :tenantId path param.

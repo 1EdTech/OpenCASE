@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { type Request, type Response, type RequestHandler } from 'express'
-import { type CreateFramework } from '../../../../application/case/endpoints/CreateFramework'
-import { type ImportFramework } from '../../../../application/case/endpoints/ImportFramework'
-import { type DeleteCFDocument } from '../../../../application/case/endpoints/DeleteCFDocument'
-import { type RestoreFramework } from '../../../../application/case/endpoints/RestoreFramework'
-import { type ListFrameworks } from '../../../../application/case/endpoints/ListFrameworks'
-import { getParam } from '../../utils/expressParams'
-import { getCaseVersion } from '../../utils/caseVersion'
-import { requireMatchingTenant } from '../../middleware/tenantAccess'
+import { type CreateFramework } from '../../../../application/case/endpoints/CreateFramework.js'
+import { type ImportFramework } from '../../../../application/case/endpoints/ImportFramework.js'
+import { type DeleteCFDocument } from '../../../../application/case/endpoints/DeleteCFDocument.js'
+import { type RestoreFramework } from '../../../../application/case/endpoints/RestoreFramework.js'
+import { type ListFrameworks } from '../../../../application/case/endpoints/ListFrameworks.js'
+import { getParam } from '../../utils/expressParams.js'
+import { getCaseVersion } from '../../utils/caseVersion.js'
+import { requireMatchingTenant } from '../../middleware/tenantAccess.js'
 
 export class CFPackagesManagementController {
   constructor (

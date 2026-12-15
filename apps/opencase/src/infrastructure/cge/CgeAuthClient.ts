@@ -1,4 +1,4 @@
-import { logger } from '../logging/Logger'
+import { logger } from '../logging/Logger.js'
 
 type TokenCache = {
   accessToken: string

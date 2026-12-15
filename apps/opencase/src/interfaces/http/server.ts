@@ -1,10 +1,11 @@
 import express, { type RequestHandler } from 'express'
 import cors from 'cors'
-import { makeAuthMiddleware, makeOptionalAuthMiddleware } from './middleware/auth'
-import { registerV1p1Routes } from './http-public/v1p1/routes'
-import { registerV1p0Routes } from './http-public/v1p0/routes'
-import { registerManagementRoutes } from './http-management/routes'
-import { type Container } from '../../wiring/container'
+import { toNodeHandler } from 'better-auth/node'
+import { makeAuthMiddleware, makeOptionalAuthMiddleware } from './middleware/auth.js'
+import { registerV1p1Routes } from './http-public/v1p1/routes.js'
+import { registerV1p0Routes } from './http-public/v1p0/routes.js'
+import { registerManagementRoutes } from './http-management/routes.js'
+import { type Container } from '../../wiring/container.js'
 
 export function createServer (container: Container): express.Express {
   const app = express()
@@ -18,6 +19,9 @@ export function createServer (container: Container): express.Express {
     // CASE pagination headers (REST binding §3.1) must be exposed for browser clients to read them
     exposedHeaders: ['X-Total-Count', 'Link']
   }))
+
+  // Better Auth must be mounted before body parsers (consumes the raw request stream).
+  app.all('/api/auth/*splat', toNodeHandler(container.auth))
 
   app.use(express.json({ limit: '50mb' }))
   app.use(express.urlencoded({ extended: true, limit: '50mb' }))
@@ -34,12 +38,11 @@ export function createServer (container: Container): express.Express {
   )
 
   // CASE Provider API — optional auth (frameworks marked public are readable without auth)
-  // IDs are globally unique so no tenantId is needed for read endpoints.
-  const optionalAuthMiddleware = makeOptionalAuthMiddleware(container.jwtVerifier)
+  const optionalAuthMiddleware = makeOptionalAuthMiddleware(container.jwtVerifier, container.authDirectory)
   app.use('/ims/case', optionalAuthMiddleware)
 
-  // Management API — strict auth required
-  const authMiddleware = makeAuthMiddleware(container.jwtVerifier)
+  // Management API — strict auth required (Bearer JWT or Better Auth session)
+  const authMiddleware = makeAuthMiddleware(container.jwtVerifier, container.authDirectory)
   app.use('/management', authMiddleware)
 
   registerV1p1Routes(app, {
@@ -81,6 +84,7 @@ export function createServer (container: Container): express.Express {
     tenantsController: container.controllers.management.tenants,
     apiKeysController: container.controllers.management.apiKeys,
     membersController: container.controllers.management.members,
+    ssoController: container.controllers.management.sso,
     cgeController: container.controllers.management.cge,
     store: container.store,
   })

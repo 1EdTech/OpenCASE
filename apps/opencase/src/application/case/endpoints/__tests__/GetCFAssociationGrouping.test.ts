@@ -1,6 +1,6 @@
-import { GetCFAssociationGrouping } from '../GetCFAssociationGrouping'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFAssociationGrouping } from '../GetCFAssociationGrouping.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('GetCFAssociationGrouping', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

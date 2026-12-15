@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FileCgeCredentialsStore } from '../FileCgeCredentialsStore'
+import { FileCgeCredentialsStore } from '../FileCgeCredentialsStore.js'
 
 describe('FileCgeCredentialsStore', () => {
   let dir: string

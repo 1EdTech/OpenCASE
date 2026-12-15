@@ -1,9 +1,9 @@
-import { UserAccountRepository } from '../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../ports/TenantMembershipRepository'
-import { TenantMembership } from '../../../domain/user/entities/TenantMembership'
-import { type UserAccountId } from '../../../domain/user/entities/UserAccount'
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { UserAccountRepository } from '../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../ports/TenantMembershipRepository.js'
+import { TenantMembership } from '../../../domain/user/entities/TenantMembership.js'
+import { type UserAccountId } from '../../../domain/user/entities/UserAccount.js'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 import { randomUUID } from 'crypto'
 
 export interface AddTenantMembershipCommand {

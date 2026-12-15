@@ -1,7 +1,7 @@
-import { type CFDocument } from './CFDocument'
-import { type CFItem } from './CFItem'
-import { type CFAssociation } from './CFAssociation'
-import { type CFRubric } from './CFRubric'
+import { type CFDocument } from './CFDocument.js'
+import { type CFItem } from './CFItem.js'
+import { type CFAssociation } from './CFAssociation.js'
+import { type CFRubric } from './CFRubric.js'
 
 export interface CFDefinitions {
   CFConcepts?: any[]

@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../logging/Logger'
-import { DEFAULT_LICENSES } from '../../../domain/case/seed/defaultLicenses'
-import { DEFAULT_CONCEPTS, DEFAULT_SUBJECTS, DEFAULT_ITEM_TYPES, DEFAULT_ASSOCIATION_GROUPINGS } from '../../../domain/case/seed/defaultDefinitions'
+import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../logging/Logger.js'
+import { DEFAULT_LICENSES } from '../../../domain/case/seed/defaultLicenses.js'
+import { DEFAULT_CONCEPTS, DEFAULT_SUBJECTS, DEFAULT_ITEM_TYPES, DEFAULT_ASSOCIATION_GROUPINGS } from '../../../domain/case/seed/defaultDefinitions.js'
 
 export interface FileFrameworkStoreConfig {
   baseDataDir: string

@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { UserAccountRepository } from '../../application/user/ports/UserAccountRepository'
-import { UserAccount, type UserAccountId, type Email } from '../../domain/user/entities/UserAccount'
-import { logger } from '../logging/Logger'
+import { UserAccountRepository } from '../../application/user/ports/UserAccountRepository.js'
+import { UserAccount, type UserAccountId, type Email } from '../../domain/user/entities/UserAccount.js'
+import { logger } from '../logging/Logger.js'
 
 export interface FileUserAccountRepositoryConfig {
   accountsFile: string

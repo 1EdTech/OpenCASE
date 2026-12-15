@@ -1,10 +1,10 @@
-import { FileCFPackageRepository } from '../FileCFPackageRepository';
-import { FileFrameworkStore } from '../FileFrameworkStore';
-import { CFPackage } from '../../../../domain/case/entities/CFPackage';
-import { CFDocument } from '../../../../domain/case/entities/CFDocument';
-import { CFItem } from '../../../../domain/case/entities/CFItem';
-import { CFAssociation } from '../../../../domain/case/entities/CFAssociation';
-import { CFRubric } from '../../../../domain/case/entities/CFRubric';
+import { FileCFPackageRepository } from '../FileCFPackageRepository.js';
+import { FileFrameworkStore } from '../FileFrameworkStore.js';
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js';
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js';
+import { CFItem } from '../../../../domain/case/entities/CFItem.js';
+import { CFAssociation } from '../../../../domain/case/entities/CFAssociation.js';
+import { CFRubric } from '../../../../domain/case/entities/CFRubric.js';
 
 describe('FileCFPackageRepository', () => {
   let repository: FileCFPackageRepository;

@@ -1,4 +1,4 @@
-import { OpenAPISpecGenerator } from '../OpenAPISpecGenerator'
+import { OpenAPISpecGenerator } from '../OpenAPISpecGenerator.js'
 
 describe('OpenAPISpecGenerator (discovery)', () => {
   it('generateV1p1 should reflect current runtime surface (no legacy accounts/clients, includes framework deletes)', () => {

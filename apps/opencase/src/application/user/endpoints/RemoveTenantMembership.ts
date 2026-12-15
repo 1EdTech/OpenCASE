@@ -1,7 +1,7 @@
-import { TenantMembershipRepository } from '../ports/TenantMembershipRepository'
-import { type UserAccountId } from '../../../domain/user/entities/UserAccount'
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { TenantMembershipRepository } from '../ports/TenantMembershipRepository.js'
+import { type UserAccountId } from '../../../domain/user/entities/UserAccount.js'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface RemoveTenantMembershipCommand {
   accountId: UserAccountId

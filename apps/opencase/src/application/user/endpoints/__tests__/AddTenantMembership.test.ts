@@ -1,7 +1,7 @@
-import { AddTenantMembership } from '../AddTenantMembership'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
+import { AddTenantMembership } from '../AddTenantMembership.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
 
 describe('AddTenantMembership', () => {
   let mockAccountRepo: jest.Mocked<UserAccountRepository>

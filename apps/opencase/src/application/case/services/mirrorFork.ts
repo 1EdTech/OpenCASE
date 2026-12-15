@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { LinkDataHelper, UrnCaseUriHelper } from '../../../domain/case/value-objects/LinkData'
+import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { LinkDataHelper, UrnCaseUriHelper } from '../../../domain/case/value-objects/LinkData.js'
 
 export interface RawComparableBundle {
   CFDocument: any

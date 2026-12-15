@@ -1,6 +1,6 @@
-import { type TenantMembership } from '../../../domain/user/entities/TenantMembership'
-import { type UserAccountId } from '../../../domain/user/entities/UserAccount'
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
+import { type TenantMembership } from '../../../domain/user/entities/TenantMembership.js'
+import { type UserAccountId } from '../../../domain/user/entities/UserAccount.js'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
 
 export interface TenantMembershipRepository {
   findById(id: string): Promise<TenantMembership | null>

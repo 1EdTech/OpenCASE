@@ -4,3 +4,9 @@ CLAUDE.md
 .DS_Store
 node_modules/
 *.tsbuildinfo
+
+# Runtime data (frameworks + Better Auth SQLite)
+apps/opencase/data/
+*.sqlite
+*.sqlite-*
+

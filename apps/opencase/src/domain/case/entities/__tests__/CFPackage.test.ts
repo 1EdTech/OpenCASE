@@ -1,9 +1,9 @@
-import { CFPackage } from '../CFPackage';
-import { CFDocument } from '../CFDocument';
-import { CFItem } from '../CFItem';
-import { CFAssociation } from '../CFAssociation';
-import { CFRubric } from '../CFRubric';
-import { CaseVersion, TenantId } from '../../value-objects/Identifiers';
+import { CFPackage } from '../CFPackage.js';
+import { CFDocument } from '../CFDocument.js';
+import { CFItem } from '../CFItem.js';
+import { CFAssociation } from '../CFAssociation.js';
+import { CFRubric } from '../CFRubric.js';
+import { CaseVersion, TenantId } from '../../value-objects/Identifiers.js';
 
 describe('CFPackage', () => {
   const tenantId: TenantId = 'test-tenant';
