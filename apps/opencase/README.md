@@ -21,7 +21,7 @@ OpenCASE supports both CASE 1.0 and CASE 1.1, including the full set of standard
 
 ## Security model
 
-Each tenant is an isolated workspace. Users sign in through Keycloak, which handles identity, single sign-on, and token issuance. OpenCASE enforces tenant boundaries — a user's access token determines which tenant's data they can see and what they can do with it.
+Each tenant is an isolated workspace (a Better Auth organization whose slug is the `tenantId`). Users sign in through Better Auth (in-process; SQLite at `data/auth.sqlite`) via session cookies in the Editor, or via OAuth `client_credentials` for API keys. OpenCASE enforces tenant boundaries — the session or JWT determines which tenant's data they can see and what they can do with it.
 
 Access is controlled through four levels:
 

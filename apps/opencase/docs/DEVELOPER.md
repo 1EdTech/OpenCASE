@@ -125,39 +125,36 @@ Each framework file contains:
 
 ## Authentication & Authorization
 
-### Keycloak OIDC Authentication
+### Better Auth (in-process)
 
-OpenCASE delegates authentication to **Keycloak** (external OIDC provider). OpenCASE does not issue tokens itself.
+OpenCASE uses **Better Auth** in-process (SQLite at `data/auth.sqlite` by default). Auth HTTP surface:
 
-Browser SPAs should use **Authorization Code with PKCE** via Keycloak's OIDC endpoints:
+- Base path: `{publicBaseUrl}/api/auth`
+- OAuth token (API keys): `POST {publicBaseUrl}/api/auth/oauth2/token` with `grant_type=client_credentials` and `resource={publicBaseUrl}/ims/case` (or `AUTH_CASE_RESOURCE`)
 
-- `GET {issuer}/protocol/openid-connect/auth` - Authorization endpoint
-- `POST {issuer}/protocol/openid-connect/token` - Token endpoint
-- `GET {issuer}/.well-known/openid-configuration` - OIDC discovery
+**Editor (browser):** session cookies via Better Auth client (`credentials: 'include'`). No `oidc-client-ts` / PKCE redirect flow.
 
-Where `{issuer}` is your Keycloak realm URL (e.g. `https://YOUR_DOMAIN/realms/opencase`).
+**Server-to-server:** tenant API keys are OAuth confidential clients; exchange `client_id` / `client_secret` at the token endpoint above for a Bearer JWT.
 
-For server-to-server use, configure a Keycloak service account with **Client Credentials** grant type.
-
-See the [Backend Integration Guide](FRAMEWORK_EDITOR_BACKEND_INTEGRATION.md) for detailed authentication setup including PKCE flow, token contract, and tenant scoping.
+See the [Backend Integration Guide](FRAMEWORK_EDITOR_BACKEND_INTEGRATION.md) for the session + resource JWT contract. Per-tenant SSO is documented in [AUTH0_SSO.md](../../../docs/AUTH0_SSO.md).
 
 ### Scopes / Roles
 
-OpenCASE uses Keycloak client roles to control access:
+OpenCASE checks `case.*` scopes on management routes. Member roles on a tenant organization map to those scopes:
 
 | Scope | Description | Use Cases |
 |-------|-------------|-----------|
 | `case.read` | Read-only access to CASE entities | Management list/get frameworks, licenses, definitions |
 | `case.write` | Read and write access to CASE entities | Creating/updating/deleting frameworks; CGE search/import proxies |
-| `case.owner` | Per-tenant administrator | Manage members, OpenCASE API keys, CGE credentials |
-| `case.admin` | System-wide administrator | Create/list tenants (`tenant-system` client) |
+| `case.owner` | Per-tenant administrator | Manage members, OpenCASE API keys, CGE credentials, SSO |
+| `case.admin` | System-wide administrator | Create/list tenants |
 
 **Scope Hierarchy** (enforced in middleware):
 - `case.owner` implies `case.write` and `case.read`
 - `case.write` implies `case.read`
-- `case.admin` is orthogonal (system tenant only; does not imply tenant scopes)
+- `case.admin` is orthogonal (does not by itself imply tenant scopes)
 
-**Member roles** (client roles on the tenant client, set via `/management/tenants/{tenantId}/members`):
+**Member roles** (organization membership roles, set via `/management/tenants/{tenantId}/members`):
 
 | Role | Scopes |
 |------|--------|
@@ -166,24 +163,22 @@ OpenCASE uses Keycloak client roles to control access:
 | `admin` | `case.read`, `case.write`, `case.owner` |
 | `system-admin` | `case.read`, `case.write`, `case.owner`, `case.admin` |
 
-Scopes are the permissions the API checks; roles are what users are assigned. Each role is a Keycloak composite of its scopes, and a user is assigned only the role, so Keycloak shows one OpenCASE role per user. At startup OpenCASE removes the scope roles that earlier versions also assigned directly.
-
-Only a System Admin can grant `system-admin`, or change or delete a user who has it. The bootstrap admin (`KEYCLOAK_SYSTEM_ADMIN_EMAIL`) is given `system-admin` again on every startup.
+Scopes are what the API checks; roles are what members are assigned. Only a System Admin can grant `system-admin`, or change or delete a user who has it. Bootstrap uses `AUTH_SYSTEM_ADMIN_EMAIL` / `ADMIN_PASSWORD` (or `AUTH_SYSTEM_ADMIN_PASSWORD`).
 
 ### JWT Token Claims
 
-Keycloak-issued access tokens are JWTs containing:
+Access tokens from Better Auth (`client_credentials` / resource JWT) include:
 
-- `iss` - Issuer (must match the Keycloak realm URL)
-- `aud` / `azp` - Audience / authorized party (must match the tenant client id)
-- `tenantId` - Tenant identifier (injected by Keycloak mapper, required for tenant-scoped operations)
-- `scope` - Space-separated list of granted scopes (from client roles)
+- `iss` - Issuer (`{publicBaseUrl}/api/auth`)
+- `aud` - Audience (`AUTH_CASE_RESOURCE`, default `{publicBaseUrl}/ims/case`)
+- `tenantId` - Tenant identifier (**required** for tenant-scoped operations; organization slug)
+- `scope` - Space-separated `case.*` (and member role labels when present)
 - `org_id` - Optional SSO org claim; unused (CASE Global does not need it) and a candidate for removal; claim name configurable via `SSO_ORG_CLAIM`
-- `sub` - Subject (user ID for authorization_code flow, client ID for client_credentials)
+- `sub` - Subject (user id for interactive tokens, client id for `client_credentials`)
 
 ### Tenancy model
 
-OpenCASE uses a **single Keycloak realm** with **one OAuth client per tenant** (`tenant-{tenantId}`). JWT `tenantId` must match the URL `:tenantId` on all management routes.
+Tenants are **Better Auth organizations**; organization **slug = `tenantId`**. JWT / session `tenantId` must match the URL `:tenantId` on all management routes.
 
 ---
 
@@ -195,9 +190,13 @@ OpenCASE uses a **single Keycloak realm** with **one OAuth client per tenant** (
 |-|-|-|
 | PORT | HTTP port | 8080 |
 | CASE_DATA_DIR | Root of data directory | ./data |
-| JWT_PUBLIC_KEY | RSA public key for validation | none |
-| JWT_ISSUER | JWT issuer | example-issuer |
-| JWT_AUDIENCE | JWT audience | example-audience |
+| BETTER_AUTH_SECRET | Better Auth signing secret (≥32 chars) | (required in production) |
+| AUTH_DATABASE_PATH | Better Auth SQLite path | `data/auth.sqlite` |
+| AUTH_CASE_RESOURCE | JWT `aud` / OAuth `resource` for CASE API | `{publicBaseUrl}/ims/case` |
+| AUTH_SYSTEM_ADMIN_EMAIL | Bootstrap system admin email | `system-admin@local` |
+| ADMIN_PASSWORD | Bootstrap admin password (and shared default) | `admin` |
+
+See `docs/env.example` for the full list (SMTP, trusted origins, CGE, SSO).
 
 ---
 
@@ -315,11 +314,11 @@ When a tenant is created, an admin account is automatically created with:
 - Role: `admin`
 - Scopes: `case.read`, `case.write`, `case.owner`
 
-#### Member Management (Keycloak)
+#### Member Management
 
 **Required Scope:** `case.owner`
 
-Members are Keycloak users with client roles on `tenant-{tenantId}`.
+Members are Better Auth users with an organization membership role on the tenant (slug = `tenantId`).
 
 **List members:**
 ```bash
@@ -327,7 +326,7 @@ GET /management/tenants/{tenantId}/members
 Authorization: Bearer {access_token}
 ```
 
-Lists every user in the realm. Users without a role on this tenant have `role: null` and `scopes: []`.
+Lists organization members for this tenant.
 
 **Add member:**
 ```bash
@@ -341,7 +340,7 @@ Content-Type: application/json
 }
 ```
 
-Roles: `viewer` | `author` | `admin` | `system-admin` (maps to scopes as above).
+Roles: `viewer` | `author` | `admin` | `system-admin` (maps to scopes as above). Creates the user if needed and returns a temporary password when a new account was created.
 
 **Update member role:**
 ```bash
@@ -352,23 +351,23 @@ Content-Type: application/json
 { "role": "admin" }
 ```
 
-`"role": null` removes the user's roles. The user stays listed with no role, and ensure-self won't give them one back.
+`"role": null` removes the membership for this tenant.
 
-**Delete member** (deletes the Keycloak user; you can't delete your own account):
+**Delete member** (removes membership and deletes the user account; you can't delete your own account):
 ```bash
 DELETE /management/tenants/{tenantId}/members/{userId}
 Authorization: Bearer {access_token}
 ```
 
-A deleted user who can still sign in through SSO comes back as a new user and gets the default role. Set their role to `null` to keep them out.
+A deleted user who can still sign in through SSO comes back as a new user and may get the default role via ensure-self.
 
-**ensure-self** (no `case.*` scope; only in the `DEFAULT_TENANT_ID` tenant, `system` by default):
+**ensure-self** (interactive session or user token; only in the `DEFAULT_TENANT_ID` tenant, `system` by default):
 ```bash
 POST /management/tenants/{tenantId}/members/ensure-self
 Authorization: Bearer {access_token}
 ```
 
-Assigns default `author` roles on first login to a user who has no role and has never had one (tracked in the `opencaseRoleProvisioned` user attribute). Returns `status: "assigned"` when it did; the caller should then refresh its access token so the JWT includes the new scopes.
+(Editor may call this with a session cookie instead of a Bearer token.) Assigns default `author` when the user has no membership yet. Returns `status: "assigned"` or `status: "unchanged"`. Refresh the session / access token after assignment so scopes update.
 
 #### OpenCASE API Keys
 
@@ -379,7 +378,7 @@ GET/POST /management/tenants/{tenantId}/api-keys
 DELETE /management/tenants/{tenantId}/api-keys/{keyId}
 ```
 
-Each key is a Keycloak confidential client with `client_credentials` and `case.read`.
+Each key is a Better Auth OAuth confidential client with `client_credentials` and `case.read`. Exchange at `{publicBaseUrl}/api/auth/oauth2/token` with `resource` = `AUTH_CASE_RESOURCE` (default `{publicBaseUrl}/ims/case`).
 
 #### CASE Global (CGE) credentials and proxies
 

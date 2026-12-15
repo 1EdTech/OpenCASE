@@ -49,7 +49,7 @@ The `.env` file defaults to HTTPS mode. All service URLs are constructed automat
 docker compose up --build
 ```
 
-The first run builds images, pulls dependencies, obtains a TLS certificate, and configures Keycloak automatically. This takes a few minutes. Subsequent starts are much faster.
+The first run builds images, pulls dependencies, obtains a TLS certificate, and bootstraps Better Auth (system admin + default tenant). This takes a few minutes. Subsequent starts are much faster.
 
 > **Tip:** Add `-d` to run in the background, then `docker compose logs -f` to follow logs.
 
@@ -63,22 +63,20 @@ Once the logs settle, open your browser:
 |-----|------|
 | `https://YOUR_DOMAIN` | Editor UI |
 | `https://YOUR_DOMAIN/health` | API health check (JSON) |
-| `https://YOUR_DOMAIN/admin/` | Keycloak admin console |
+| `https://YOUR_DOMAIN/api/auth` | Better Auth (identity; used by the Editor) |
 
 ---
 
 ## Step 5 — Log in
 
-A system admin account is created on first startup:
+A system admin account is created on first startup (Better Auth, SQLite at `data/auth.sqlite`):
 
 | Field | Value |
 |-------|-------|
-| Email | `system-admin@local` |
-| Password | The `ADMIN_PASSWORD` from `.env` |
+| Email | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@local`) |
+| Password | `ADMIN_PASSWORD` from `.env` (or `AUTH_SYSTEM_ADMIN_PASSWORD` if set) |
 
 Sign in at the Editor UI to start creating frameworks.
-
-To access the Keycloak admin console, use username `admin` with the same `ADMIN_PASSWORD`.
 
 ---
 
@@ -105,17 +103,15 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data is stored on the host filesystem via a bind mount under `apps/opencase/data/`. Back it up by copying that directory.
+Framework data and Better Auth SQLite (`auth.sqlite`) live on the host under `apps/opencase/data/`. Back them up by copying that directory.
 
-Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes.
+TLS certificates are stored in Docker named volumes.
 
 ---
 
 ## Troubleshooting
 
 **TLS certificate errors** — Verify your domain's DNS A record points to the server (`dig +short YOUR_DOMAIN`), ports 80 and 443 are open, and `ACME_EMAIL` is set in `.env`. Check `docker compose logs -f traefik` for details.
-
-**Keycloak slow to start** — Normal on first boot while it initialises its database. Subsequent starts are faster.
 
 **Connection refused** — Check that ports 80/443 are open in your firewall and all containers are running (`docker compose ps`).
 

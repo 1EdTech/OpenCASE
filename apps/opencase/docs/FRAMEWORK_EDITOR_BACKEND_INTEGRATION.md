@@ -10,9 +10,9 @@ This document is intended as **integration context** for a separate “framework
 
 ## What this project provides
 
-OpenCASE exposes two relevant HTTP surfaces:
+OpenCASE exposes these relevant HTTP surfaces:
 
-- **External OIDC provider (Keycloak)** for login + token issuance
+- **Better Auth (in-process)**: `{publicBaseUrl}/api/auth` — sessions, OAuth token issuance, JWKS, SSO callbacks (SQLite at `data/auth.sqlite`)
 - **CASE Provider API (read-only, spec-aligned)**: `/ims/case/v1p1/*` (and v1p0 in the project, but v1p1 is the primary path in `src/interfaces/http/server.ts`)
 - **Non-standard Management API (write operations + tenant admin)**: `/management/*` (create/import CFPackage bundles + update/delete CASE entities + tenant management)
 
@@ -22,11 +22,13 @@ All framework data is persisted **to disk** under `data/tenants/<tenantId>/v1p1/
 
 ## Base URL and discovery
 
-- **Default server base URL**: `http://localhost:8080`
+- **Default server base URL**: `http://localhost:8080` (via Traefik in the monorepo: `http://localhost:3000`)
 - **OpenAPI discovery (no auth)**:
   - `GET /ims/case/v1p1/discovery/imscasev1p1_openapi3_v1p0.json`
-- **OIDC discovery (Keycloak)** (via Traefik):
-  - `GET http://localhost:3000/realms/opencase/.well-known/openid-configuration`
+- **Better Auth**:
+  - Base: `{publicBaseUrl}/api/auth`
+  - JWKS: `{publicBaseUrl}/api/auth/jwks`
+  - Token: `POST {publicBaseUrl}/api/auth/oauth2/token`
 
 ---
 
@@ -34,141 +36,80 @@ All framework data is persisted **to disk** under `data/tenants/<tenantId>/v1p1/
 
 ### Summary
 
-- **All** routes under:
-  - `/ims/case/*`
-  - `/management/*`
-  require an `Authorization: Bearer <JWT>` header.
-- OpenCASE does **not** provide `/oauth/*` token issuance in this deployment; tokens come from **Keycloak**.
+- **Management and CASE Provider routes** accept either:
+  - a Better Auth **session cookie** (`credentials: 'include'`), or
+  - `Authorization: Bearer <JWT>` (resource access token from OAuth `client_credentials`)
+- Browser Editor auth uses **session cookies** via the Better Auth client — **not** `oidc-client-ts` / Authorization Code + PKCE.
+- Machine clients (API keys) use **client_credentials** at `/api/auth/oauth2/token` with `resource` = `AUTH_CASE_RESOURCE` (default `{publicBaseUrl}/ims/case`).
 
-### Browser SPA recommendation: Keycloak OIDC (Authorization Code + PKCE)
+### Browser SPA: Better Auth session
 
-Because your editor runs **in the browser** (React + react-flow), you should **not** embed a `client_secret` in the frontend. Use `authorization_code` with **PKCE** so the SPA can obtain a JWT access token without a secret.
+The OpenCASE Editor signs in through Better Auth (`/api/auth`) and calls OpenCASE with cookie credentials. There is no separate IdP redirect for local email/password login. Per-tenant upstream SSO (Auth0, campus IdP, etc.) is configured in the Editor SSO dialog / management API — see [AUTH0_SSO.md](../../../docs/AUTH0_SSO.md).
 
-OpenCASE expects a **Keycloak-issued** access token. Your SPA should use Keycloak’s OIDC endpoints:
+Typical SPA requirements:
 
-- `GET {issuer}/protocol/openid-connect/auth` (authorization)
-- `POST {issuer}/protocol/openid-connect/token` (token exchange)
+- Use the Better Auth client (or equivalent) against `{publicBaseUrl}/api/auth`
+- Send `credentials: 'include'` on `/management/*` and `/ims/case/*` requests
+- Do **not** embed a `client_secret` in the frontend
+- Do **not** use `oidc-client-ts` against a Keycloak-style realm URL
 
-Where `{issuer}` is typically: `http://localhost:3000/realms/opencase` (via Traefik).
+#### Tenants = organizations
 
-#### Client-per-tenant model (how tenant switching works)
+- Each OpenCASE tenant is a Better Auth **organization**; **slug = `tenantId`**
+- Membership roles: `viewer` | `author` | `admin` | `system-admin` (map to `case.*` scopes)
+- Active organization / `tenantId` on the session or JWT must match URL `:tenantId` on management routes
 
-This deployment uses **client-per-tenant** in Keycloak:
+#### Resource JWT contract (API keys / Bearer)
 
-- Tenant client id is: `tenant-<tenantId>` (prefix configurable by `OIDC_CLIENT_ID_PREFIX`)
-- When the user switches tenants, the SPA should **re-auth / refresh** using the **other tenant client_id**, so roles can vary per tenant.
+OpenCASE validates Bearer JWTs with:
 
-#### Token contract (claims OpenCASE requires)
+- **issuer**: `{publicBaseUrl}/api/auth` (or `OIDC_ISSUER_URL`)
+- **signature**: Better Auth JWKS (`/api/auth/jwks`)
+- **aud**: `AUTH_CASE_RESOURCE` (default `{publicBaseUrl}/ims/case`)
+- **tenantId**: required claim for tenant-scoped operations
+- **scope**: space-separated `case.*` used by management authorization
 
-OpenCASE validates:
+Mint a token for an API key:
 
-- **issuer**: must match `OIDC_ISSUER_URL`
-- **signature**: via Keycloak JWKS (`kid` rotation supported)
-- **tenantId**: must exist as a claim (Keycloak mapper injects it per tenant client)
-- **aud/azp**: must match the expected client id (`tenant-<tenantId>`)
+```http
+POST {publicBaseUrl}/api/auth/oauth2/token
+Content-Type: application/x-www-form-urlencoded
 
-OpenCASE uses `scope` for authorization checks on some management routes. The provisioner configures Keycloak to emit `scope` from client roles.
+grant_type=client_credentials
+&client_id=...
+&client_secret=...
+&resource={publicBaseUrl}/ims/case
+```
 
-#### Important: OIDC `scope=` parameter vs `case.*` roles
+Password grant is **not** supported.
 
-In Keycloak/OIDC, the authorization request `scope` parameter is for **OIDC client scopes** (typically `openid profile email offline_access`), not your application’s authorization roles.
+### Alternative: BFF / token broker
 
-- Do **not** request `scope=case.admin` (or `case.read`, `case.write`, etc.) in the PKCE/OIDC request — Keycloak will return `invalid_scope` unless you created a Keycloak client-scope with that name.
-- Instead, ensure the user has the **client role** `case.admin` on the tenant client (e.g. `tenant-system`), which will appear in the token under `resource_access[clientId].roles` and/or in the token’s `scope` claim (depending on your mappers).
+If you don’t want the SPA to call OpenCASE directly, put a small **backend-for-frontend (BFF)** in front:
 
-#### Step 1: Generate PKCE values in the browser
-
-- `code_verifier`: random high-entropy string
-- `code_challenge`: base64url(SHA256(code_verifier)) for `S256`
-
-Store the `code_verifier` (and `state`) in session storage until callback.
-
-#### Step 2: Start authorization (Keycloak)
-
-Redirect the browser to Keycloak’s authorization endpoint with:
-
-- `client_id=tenant-<tenantId>`
-- `response_type=code`
-- `redirect_uri=<your app callback>`
-- `code_challenge=<pkce challenge>`
-- `code_challenge_method=S256`
- - optional `scope=openid profile email` (recommended); omit any `case.*` values here
-
-#### Step 3: Handle the redirect on your SPA callback route
-
-Your `redirect_uri` receives:
-
-- `?code=...`
-- `&state=...` (if supplied)
-
-#### Step 4: Exchange code for token (Keycloak)
-
-`POST {issuer}/protocol/openid-connect/token` with:
-
-- `grant_type=authorization_code`
-- `client_id=tenant-<tenantId>`
-- `code=...`
-- `redirect_uri=...`
-- `code_verifier=...`
-
-The response includes:
-
-- `access_token` (JWT)
-- `token_type=Bearer`
-- `expires_in`
-- optionally `refresh_token` (if refresh-token support is enabled)
-
-#### Step 5: Call OpenCASE APIs with the token
-
-Add:
-
-- `Authorization: Bearer <access_token>`
-
-to all `/ims/case/*` and `/management/*` calls.
-
-### Alternative (recommended for production): BFF / token broker
-
-If you don’t want your SPA to ever handle OpenCASE tokens (or you want to avoid cross-origin redirect edge cases), put a small **backend-for-frontend (BFF)** in front:
-
-- SPA authenticates with your IdP (or a cookie session)
+- SPA keeps a cookie session with your app (or Better Auth)
 - BFF calls OpenCASE using `client_credentials` (keeps `client_secret` on the server)
 - BFF proxies `/ims/case/*` + the write operations needed by the editor
 
-This also gives you a single place to enforce editor-specific authorization rules.
+### Dev/Postman note
 
-### Dev/Postman note (Keycloak)
-
-For Postman, obtain a Keycloak token for the tenant client (e.g. `tenant-demo`) using the standard OIDC endpoints. See `POSTMAN_TESTING_GUIDE.md` for a concrete request template.
-
-### JWT requirements (what must be in the token)
-
-The API uses a JWT verifier that requires:
-
-- **RS256**
-- **issuer** matches configured issuer
-- **audience** matches configured audience
-
-Tokens issued by Keycloak (in this deployment) include:
-
-- `tenantId` (used to scope which tenant’s frameworks you can access)
-- `scope` (space-separated OAuth scopes, used by some management routes)
-- `aud` (audience)
+For Postman, obtain a token with `client_credentials` against `/api/auth/oauth2/token` (include `resource`). See `POSTMAN_TESTING_GUIDE.md`.
 
 ### Tenant scoping behavior
 
-- For **management routes** (e.g. `/management/tenants/:tenantId/...`), controllers enforce **tenant mismatch protection**: the `tenantId` in the token must match the `:tenantId` in the URL.
-- For **CASE read routes** (`/ims/case/v1p1/...`), the tenant is derived from the token’s `tenantId` (with a fallback default of `demo` if missing).
+- For **management routes** (e.g. `/management/tenants/:tenantId/...`), controllers enforce **tenant mismatch protection**: the `tenantId` in the session/token must match the `:tenantId` in the URL.
+- For **CASE read routes** (`/ims/case/v1p1/...`), the tenant is derived from the authenticated principal’s `tenantId`.
 
 ### Scopes (what’s enforced in code)
 
-Scopes exist and are returned in tokens, and **some** endpoints enforce them:
+Scopes appear on resource JWTs (and are derived from membership roles for sessions), and **some** endpoints enforce them:
 
 - `case.admin` is enforced for:
   - `GET /management/tenants`
   - `POST /management/tenants`
 - Other management endpoints are currently protected by:
-  - a valid JWT
-  - tenant mismatch protection (token tenantId must match URL tenantId)
+  - a valid session or JWT
+  - tenant mismatch protection (token/session tenantId must match URL tenantId)
 
 As of the current code, the write endpoints for updating CASE entities:
 
@@ -176,8 +117,7 @@ As of the current code, the write endpoints for updating CASE entities:
 - `PUT/DELETE /management/tenants/:tenantId/ims/case/v1p1/CFItems/:id` (or `v1p0`)
 - `PUT/DELETE /management/tenants/:tenantId/ims/case/v1p1/CFAssociations/:id` (or `v1p0`)
 
-do **not** additionally require `case.write` at the router level (they still require a valid JWT and correct tenant).
-
+do **not** additionally require `case.write` at the router level (they still require a valid principal and correct tenant).
 ---
 
 ## How to list and consume frameworks (read side)
@@ -350,4 +290,4 @@ There is no dedicated `POST /CFItems` or `POST /CFAssociations` management endpo
 
 ## Sign-in tenant
 
-Every user signs in to one OpenCASE tenant: `DEFAULT_TENANT_ID` (`VITE_DEFAULT_TENANT_ID` in the editor), or `system` when that is empty. The SPA starts the Keycloak OIDC redirect with `client_id = tenant-<tenantId>` (or whatever prefix you configured). There is no tenant picker or tenant lookup endpoint.
+Every user signs in to one OpenCASE tenant: `DEFAULT_TENANT_ID` (`VITE_DEFAULT_TENANT_ID` in the editor), or `system` when that is empty. The Editor uses a Better Auth session bound to that organization (slug = tenantId). There is no tenant picker or tenant lookup endpoint.

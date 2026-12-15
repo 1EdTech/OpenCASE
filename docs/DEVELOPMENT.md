@@ -52,8 +52,7 @@ docker-compose up --build
 | Traefik | 3000 | Reverse proxy (main entry point) |
 | Traefik Dashboard | 8080 | Traefik admin UI |
 | Editor | 5173 | React frontend with hot-reload |
-| OpenCASE | 8080 | CASE API backend |
-| Keycloak | 8080 | OIDC identity provider |
+| OpenCASE | 8080 | CASE API backend + Better Auth (`/api/auth`) |
 | Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP) |
 
 ## URLs
@@ -62,17 +61,18 @@ docker-compose up --build
 |-----|------|
 | http://localhost:3000 | Editor UI |
 | http://localhost:3000/ims/case/v1p1/CFDocuments | CASE API |
+| http://localhost:3000/api/auth | Better Auth (sessions, OAuth token, JWKS) |
 | http://localhost:3000/health | API health check |
-| http://localhost:3000/admin/ | Keycloak Admin Console |
 | http://localhost:8080 | Traefik Dashboard |
 | http://localhost:8025 | Mailpit UI (dev emails) |
 
 ## Default Credentials
 
-| Service | Username | Password |
-|---------|----------|----------|
-| Keycloak Admin | admin | admin |
-| System Admin | system-admin@local | admin |
+| Service | Username / Email | Password |
+|---------|------------------|----------|
+| System Admin | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@local`) | `ADMIN_PASSWORD` (default `admin`) |
+
+Identity is handled in-process by **Better Auth** (SQLite at `data/auth.sqlite`). There is no separate identity console.
 
 ---
 
@@ -85,15 +85,15 @@ All transactional emails (password resets, etc.) are captured by [Mailpit](https
 - **Web UI**: http://localhost:8025 — view all captured emails
 - **SMTP**: `mailpit:1025` (internal Docker network)
 
-Mailpit starts automatically with `docker-compose up`. The OpenCASE backend configures Keycloak's SMTP settings to point at Mailpit on startup.
+Mailpit starts automatically with `docker-compose up`. OpenCASE sends password-reset mail through SMTP (`SMTP_HOST` / `SMTP_PORT`); in development that points at Mailpit.
 
 ### Forgot Password
 
-Click **"Forgot password?"** on the login screen. This redirects to Keycloak's reset-credentials page, which sends a password reset email. In development, the email is captured by Mailpit — open http://localhost:8025 to find the reset link.
+Click **"Forgot password?"** on the login screen. Better Auth sends a password reset email. In development, the email is captured by Mailpit — open http://localhost:8025 to find the reset link.
 
 ### Change Password
 
-Authenticated users can change their password via the user menu (available on both the home screen and the editor). Clicking **"Change password"** opens the Keycloak account console in a new tab.
+Authenticated users can change their password via the user menu (home screen and editor). **"Change password"** opens an in-app dialog (Better Auth session); it is hidden for federated SSO-only accounts.
 
 ---
 
@@ -106,10 +106,8 @@ Traefik routes requests based on path:
 | `/` | editor | React SPA (catch-all, lowest priority) |
 | `/ims/*` | opencase | CASE Provider API (read) |
 | `/management/*` | opencase | Management API (write) |
+| `/api/auth/*` | opencase | Better Auth (login, session, OAuth, SSO callbacks) |
 | `/health` | opencase | Health check |
-| `/realms/*` | keycloak | OIDC authentication |
-| `/admin/*` | keycloak | Keycloak admin console |
-| `/resources/*` | keycloak | Keycloak static assets |
 
 ---
 
@@ -158,7 +156,6 @@ docker-compose logs -f
 # Specific service
 docker-compose logs -f editor
 docker-compose logs -f opencase
-docker-compose logs -f keycloak
 ```
 
 ### Rebuilding
