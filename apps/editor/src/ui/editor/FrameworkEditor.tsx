@@ -5,6 +5,7 @@ import AddItemDialog from '@/ui/editor/components/AddItemDialog'
 import ConfirmActionDialog from '@/ui/editor/components/ConfirmActionDialog'
 import ConfirmLeaveDialog from '@/ui/editor/components/ConfirmLeaveDialog'
 import ViewCFPackageDialog from '@/ui/editor/components/ViewCFPackageDialog'
+import ChangePasswordDialog from '@/ui/home/ChangePasswordDialog'
 import TreePanelView, { type CgeTargetSupport } from '@/ui/editor/treePanel/TreePanelView'
 import { useEditor } from '@/ui/editor/state/EditorContext'
 import type { CaseExtensions, CFDocument, CFItem, CFPackage } from '@/domain/case/types'
@@ -70,6 +71,7 @@ function describeAlignmentMove(plan: AlignmentStoragePlan, count: number): strin
 /** The framework editor: header, Tree View, item/framework properties, and save. */
 export default function FrameworkEditor({ onBack, onSaveToServer, onPlanAlignmentStorage, onFetchCfPackage, availableFrameworks, serverFrameworks, onLoadTargetFramework, onSaveAlignments, onLoadAlignmentsForTarget, onDiscoverAlignedTargets, onLookupItemDocuments, mirrorStatus, readOnly, cfDefinitionsExtensions, loadedFramework, alignmentsRevision, cge }: Readonly<FrameworkEditorProps>) {
   const { status: authStatus, userName, tenantId, signOut, changePassword } = useAuth()
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const {
     nodes,
     edges,
@@ -232,7 +234,7 @@ export default function FrameworkEditor({ onBack, onSaveToServer, onPlanAlignmen
         }}
         userName={userName ?? undefined}
         tenantId={tenantId ?? undefined}
-        onChangePassword={authStatus === 'authenticated' && changePassword ? () => void changePassword() : undefined}
+        onChangePassword={authStatus === 'authenticated' && changePassword ? () => setChangePasswordOpen(true) : undefined}
         reserveRightForPanel={Boolean(selectedNode)}
         isDirty={isDirty}
         saveStatus={saveStatus}
@@ -332,6 +334,14 @@ export default function FrameworkEditor({ onBack, onSaveToServer, onPlanAlignmen
         caseVersion={caseVersion}
         loading={viewCaseLoading}
       />
+
+      {changePassword && (
+        <ChangePasswordDialog
+          open={changePasswordOpen}
+          onClose={() => setChangePasswordOpen(false)}
+          onChangePassword={changePassword}
+        />
+      )}
     </div>
   )
 }

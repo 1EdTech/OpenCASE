@@ -14,6 +14,36 @@ export function decodeJwtPayload (accessToken: string | null | undefined): Recor
   }
 }
 
+/** Map a Better Auth organization member role label to case.* scopes for UI gating. */
+export function scopesForRoleLabel (role: string): string[] {
+  switch (role) {
+    case 'viewer':
+      return ['case.read']
+    case 'author':
+      return ['case.read', 'case.write']
+    case 'admin':
+      return ['case.read', 'case.write', 'case.owner']
+    case 'system-admin':
+      return ['case.read', 'case.write', 'case.owner', 'case.admin']
+    default:
+      return []
+  }
+}
+
+/** True when a scope list (from session membership) grants tenant-admin UI. */
+export function scopesHaveCaseOwner (scopes: Iterable<string> | null | undefined): boolean {
+  if (!scopes) return false
+  const set = new Set(scopes)
+  return set.has('case.owner') || set.has('admin') || set.has('case.admin') || set.has('system-admin')
+}
+
+/** True when a scope list grants System Admin UI. */
+export function scopesHaveSystemAdmin (scopes: Iterable<string> | null | undefined): boolean {
+  if (!scopes) return false
+  const set = new Set(scopes)
+  return set.has('case.admin') || set.has('system-admin')
+}
+
 function base64UrlDecode (input: string): string {
   let base64 = input.replaceAll('-', '+').replaceAll('_', '/')
   const pad = base64.length % 4

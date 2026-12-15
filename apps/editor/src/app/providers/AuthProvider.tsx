@@ -1,226 +1,212 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
 import { getAppConfig } from '@/app/config'
+import { getAuthClient } from '@/infrastructure/auth/authClient'
+import { scopesForRoleLabel } from '@/infrastructure/auth/tokenScopes'
 
 type AuthStatus = 'anonymous' | 'loading' | 'authenticated' | 'error'
+
+export type AuthUser = {
+  id: string
+  name: string | null
+  email: string | null
+}
 
 type AuthContextValue = {
   status: AuthStatus
   tenantId: string
-  user: User | null
+  user: AuthUser | null
   userName: string | null
+  /** Bearer JWT when available; null when authenticating via session cookies only. */
   accessToken: string | null
+  /** Membership scopes for UI gating (from active org role / ensure-self). */
+  scopes: string[]
   error: string | null
-  signIn: () => Promise<void>
+  /** True when the user has no credential (password) account — SSO-only. */
+  isFederated: boolean
+  signIn: (_email: string, _password: string) => Promise<void>
+  signInSso: (_providerId: string) => Promise<void>
+  /** Refresh session after an SSO redirect callback (or no-op if already synced). */
   completeSignIn: (_callbackUrl?: string) => Promise<void>
   signOut: () => Promise<void>
   getAccessToken: () => Promise<string | null>
-  /** Fetch a new access token silently, e.g. after the user's own roles changed. */
+  /** Re-apply active organization and refresh membership scopes (e.g. after ensure-self). */
   refreshAccessToken: () => Promise<void>
   /**
-   * Redirect to Keycloak's password change form via kc_action=UPDATE_PASSWORD.
-   * Null for federated users (external IdP) who do not have a Keycloak-managed password.
+   * Change password via Better Auth. Null for federated (SSO-only) users.
    */
-  changePassword: (() => Promise<void>) | null
+  changePassword: ((_opts: { currentPassword: string; newPassword: string }) => Promise<void>) | null
 }
 
-function isFederatedUser(user: User | null): boolean {
-  const profile = user?.profile as Record<string, unknown> | undefined
-  const idp = profile?.identity_provider
-  return typeof idp === 'string' && idp.trim().length > 0
-}
-
-function pickUserName(user: User | null): string | null {
-  const p = user?.profile as Record<string, unknown> | undefined
-  if (!p) return null
-  const candidates = [p.name, p.preferred_username, p.email].filter((v) => typeof v === 'string' && v.trim().length) as string[]
+function pickUserName (user: AuthUser | null): string | null {
+  if (!user) return null
+  const candidates = [user.name, user.email].filter((v) => typeof v === 'string' && v.trim().length) as string[]
   return candidates[0] ?? null
 }
 
-export function createUserManager(params: { authority: string; clientId: string; redirectUri: string; tenantId: string }) {
-  // Use per-tenant prefixes to avoid mixing tokens/state across tenant client_ids.
-  const prefix = `case-editor:oidc:${params.tenantId}:`
-  const postLogoutRedirectUri = `${globalThis.location?.origin ?? ''}/#/login`
-  return new UserManager({
-    authority: params.authority,
-    client_id: params.clientId,
-    redirect_uri: params.redirectUri,
-    post_logout_redirect_uri: postLogoutRedirectUri,
-    response_type: 'code',
-    scope: 'openid profile email',
-    // The Keycloak client-per-tenant model means we need clean tenant switching.
-    userStore: new WebStorageStateStore({ store: globalThis.localStorage, prefix }),
-    stateStore: new WebStorageStateStore({ store: globalThis.sessionStorage, prefix }),
-    // Renew the access token in a hidden iframe shortly before it expires, using the
-    // IdP's own SSO session cookie — no refresh_token / offline_access scope needed.
-    automaticSilentRenew: true,
-    silent_redirect_uri: `${globalThis.location?.origin ?? ''}/#/auth/silent-callback`,
-  })
-}
-
-/**
- * Entry point for the hidden iframe oidc-client-ts navigates to for silent renewal
- * (see `silent_redirect_uri` above). Forwards the auth response back to the parent
- * window's UserManager; must not mount the app or touch auth state itself.
- */
-export async function runSilentRenewCallback(): Promise<void> {
-  const cfg = getAppConfig()
-  const tenantId = cfg.defaultTenantId
-  const mgr = createUserManager({
-    authority: cfg.oidcAuthority,
-    clientId: `${cfg.oidcClientIdPrefix}${tenantId}`,
-    redirectUri: `${globalThis.location?.origin ?? ''}/#/auth/callback`,
-    tenantId,
-  })
-  await mgr.signinSilentCallback()
+function toAuthUser (raw: { id: string; name?: string | null; email?: string | null } | null | undefined): AuthUser | null {
+  if (!raw?.id) return null
+  return {
+    id: raw.id,
+    name: raw.name ?? null,
+    email: raw.email ?? null,
+  }
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
+export function AuthProvider ({ children }: Readonly<{ children: ReactNode }>) {
   const cfg = getAppConfig()
-  // Everyone signs in to the deployment's one tenant (`system` unless configured otherwise).
   const tenantId = cfg.defaultTenantId
+  const authClient = useMemo(() => getAuthClient(), [])
+
   const [status, setStatus] = useState<AuthStatus>('loading')
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [scopes, setScopes] = useState<string[]>([])
+  const [isFederated, setIsFederated] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Cookie sessions are primary; JWT `/token` is disabled on the API.
+  const accessToken: string | null = null
 
-  const redirectUri = `${globalThis.location?.origin ?? ''}/#/auth/callback`
-  const clientId = `${cfg.oidcClientIdPrefix}${tenantId}`
-
-  const userManager = useMemo(() => {
-    return createUserManager({ authority: cfg.oidcAuthority, clientId, redirectUri, tenantId })
-  }, [cfg.oidcAuthority, clientId, redirectUri, tenantId])
-
-  // Load current user on startup (and whenever tenant changes).
-  useEffect(() => {
-    let cancelled = false
-    setStatus('loading')
-    setError(null)
-    userManager
-      .getUser()
-      .then((u) => {
-        if (cancelled) return
-        setUser(u)
-        setStatus(u?.expired ? 'anonymous' : u ? 'authenticated' : 'anonymous')
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return
-        setUser(null)
-        setStatus('error')
-        setError(e instanceof Error ? e.message : String(e))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [userManager])
-
-  // Keep state in sync with oidc-client events.
-  useEffect(() => {
-    const onLoaded = (u: User) => {
-      setUser(u)
-      setStatus(u.expired ? 'anonymous' : 'authenticated')
-    }
-    const onUnloaded = () => {
-      setUser(null)
-      setStatus('anonymous')
-    }
-    const onSilentRenewError = (e: Error) => {
-      // Automatic renewal failed (e.g. IdP session expired, third-party cookies blocked).
-      // Leave the user signed in with their current token — `addAccessTokenExpired` is
-      // still the fallback that logs them out once that token actually expires.
-      console.warn('[Auth] Silent token renewal failed:', e)
-    }
-
-    userManager.events.addUserLoaded(onLoaded)
-    userManager.events.addUserUnloaded(onUnloaded)
-    userManager.events.addAccessTokenExpired(onUnloaded)
-    userManager.events.addSilentRenewError(onSilentRenewError)
-
-    return () => {
-      userManager.events.removeUserLoaded(onLoaded)
-      userManager.events.removeUserUnloaded(onUnloaded)
-      userManager.events.removeAccessTokenExpired(onUnloaded)
-      userManager.events.removeSilentRenewError(onSilentRenewError)
-    }
-  }, [userManager])
-
-  const signIn = useCallback(async () => {
-    setStatus('loading')
-    setError(null)
+  const applyMembership = useCallback(async () => {
     try {
-      await userManager.signinRedirect()
+      await authClient.organization.setActive({ organizationSlug: tenantId })
     } catch (e) {
-      // The redirect never started (e.g. no Web Crypto outside a secure context): let the user retry.
-      setStatus('anonymous')
-      throw e
+      // First login: user may not be a member yet — ensure-self will assign and retry.
+      console.warn('[Auth] setActive organization deferred:', e)
     }
-  }, [userManager])
 
-  const completeSignIn = useCallback(async (callbackUrl?: string) => {
+    try {
+      const roleRes = await authClient.organization.getActiveMemberRole()
+      const role = (roleRes as { data?: { role?: string } } | null)?.data?.role
+        ?? (roleRes as { role?: string } | null)?.role
+      if (typeof role === 'string' && role.trim()) {
+        setScopes([...scopesForRoleLabel(role), role])
+      }
+    } catch {
+      // No active membership yet.
+    }
+
+    try {
+      const accountsRes = await authClient.listAccounts()
+      const accounts = (accountsRes as { data?: Array<{ providerId?: string }> } | null)?.data
+        ?? (Array.isArray(accountsRes) ? accountsRes as Array<{ providerId?: string }> : [])
+      const hasCredential = accounts.some((a) => a.providerId === 'credential')
+      setIsFederated(!hasCredential && accounts.length > 0)
+    } catch {
+      setIsFederated(false)
+    }
+  }, [authClient, tenantId])
+
+  const loadSession = useCallback(async () => {
     setStatus('loading')
     setError(null)
     try {
-      // Keycloak may return `...?code&state#/auth/callback` (query before hash) OR put params after the hash.
-      // `signinRedirectCallback()` can accept an explicit URL; we normalize the two cases.
-      const href = callbackUrl ?? (globalThis.location?.href ?? '')
-      const parsed = new URL(href)
-      const hash = parsed.hash ?? ''
-
-      const isHashContainsQuery = hash.includes('?') && (hash.includes('code=') || hash.includes('state='))
-      const normalizedCallbackUrl = isHashContainsQuery ? href.replace(hash, '') + hash.slice(1) : href
-
-      const u = await userManager.signinRedirectCallback(normalizedCallbackUrl)
-      setUser(u)
-      setStatus(u.expired ? 'anonymous' : 'authenticated')
+      const sessionRes = await authClient.getSession()
+      const session = (sessionRes as { data?: { user?: { id: string; name?: string | null; email?: string | null } } } | null)?.data
+        ?? (sessionRes as { user?: { id: string; name?: string | null; email?: string | null } } | null)
+      const nextUser = toAuthUser(session?.user ?? null)
+      setUser(nextUser)
+      if (!nextUser) {
+        setScopes([])
+        setIsFederated(false)
+        setStatus('anonymous')
+        return
+      }
+      await applyMembership()
+      setStatus('authenticated')
     } catch (e: unknown) {
       setUser(null)
+      setScopes([])
       setStatus('error')
       setError(e instanceof Error ? e.message : String(e))
+    }
+  }, [authClient, applyMembership])
+
+  useEffect(() => {
+    void loadSession()
+  }, [loadSession])
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    setStatus('loading')
+    setError(null)
+    try {
+      const result = await authClient.signIn.email({ email, password })
+      if ((result as { error?: { message?: string } })?.error) {
+        const msg = (result as { error: { message?: string } }).error.message ?? 'Sign-in failed'
+        setStatus('anonymous')
+        setError(msg)
+        throw new Error(msg)
+      }
+      await loadSession()
+    } catch (e) {
+      setStatus('anonymous')
       throw e
     }
-  }, [userManager])
+  }, [authClient, loadSession])
+
+  const signInSso = useCallback(async (providerId: string) => {
+    setStatus('loading')
+    setError(null)
+    const callbackURL = `${globalThis.location?.origin ?? ''}/#/auth/callback`
+    try {
+      await authClient.signIn.sso({
+        providerId,
+        callbackURL,
+      })
+      // Browser navigates to the IdP; if we return without redirect, treat as failure.
+    } catch (e) {
+      setStatus('anonymous')
+      throw e
+    }
+  }, [authClient])
+
+  const completeSignIn = useCallback(async (_callbackUrl?: string) => {
+    // Better Auth sets the session cookie during the SSO callback; just reload session.
+    await loadSession()
+  }, [loadSession])
 
   const signOut = useCallback(async () => {
     setStatus('loading')
     setError(null)
-    // Clear all localStorage so cached frameworks, settings, and tokens don't persist across sessions.
     try { globalThis.localStorage?.clear() } catch { /* ignore */ }
     try { globalThis.sessionStorage?.clear() } catch { /* ignore */ }
     try {
-      await userManager.signoutRedirect({
-        post_logout_redirect_uri: `${globalThis.location?.origin ?? ''}/#/login`,
-      })
+      await authClient.signOut()
     } catch (e: unknown) {
-      // Some Keycloak clients may not have front-channel logout configured; still clear local state.
-      await userManager.removeUser()
-      setUser(null)
-      setStatus('anonymous')
       setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setUser(null)
+      setScopes([])
+      setIsFederated(false)
+      setStatus('anonymous')
+      globalThis.history?.replaceState(null, '', '/#/login')
     }
-  }, [userManager])
+  }, [authClient])
 
-  const accessToken = user?.access_token ?? null
-  const userName = useMemo(() => pickUserName(user), [user])
-
-  const getAccessToken = useCallback(async () => {
-    const u = await userManager.getUser()
-    if (!u || u.expired) return null
-    return u.access_token
-  }, [userManager])
+  const getAccessToken = useCallback(async () => null, [])
 
   const refreshAccessToken = useCallback(async () => {
-    // The userLoaded event handler above stores the renewed user.
-    await userManager.signinSilent()
-  }, [userManager])
+    await applyMembership()
+    try {
+      await authClient.getSession()
+    } catch {
+      // ignore
+    }
+  }, [authClient, applyMembership])
 
-  const changePasswordFn = useCallback(async () => {
-    await userManager.signinRedirect({
-      extraQueryParams: { kc_action: 'UPDATE_PASSWORD' },
+  const changePasswordFn = useCallback(async (opts: { currentPassword: string; newPassword: string }) => {
+    const result = await authClient.changePassword({
+      currentPassword: opts.currentPassword,
+      newPassword: opts.newPassword,
+      revokeOtherSessions: false,
     })
-  }, [userManager])
+    if ((result as { error?: { message?: string } })?.error) {
+      throw new Error((result as { error: { message?: string } }).error.message ?? 'Password change failed')
+    }
+  }, [authClient])
 
-  const changePassword = isFederatedUser(user) ? null : changePasswordFn
+  const changePassword = isFederated ? null : changePasswordFn
+  const userName = useMemo(() => pickUserName(user), [user])
 
   const value: AuthContextValue = useMemo(
     () => ({
@@ -229,23 +215,28 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       user,
       userName,
       accessToken,
+      scopes,
       error,
+      isFederated,
       signIn,
+      signInSso,
       completeSignIn,
       signOut,
       getAccessToken,
       refreshAccessToken,
       changePassword,
     }),
-    [status, tenantId, user, userName, accessToken, error, signIn, completeSignIn, signOut, getAccessToken, refreshAccessToken, changePassword],
+    [
+      status, tenantId, user, userName, accessToken, scopes, error, isFederated,
+      signIn, signInSso, completeSignIn, signOut, getAccessToken, refreshAccessToken, changePassword,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
+export function useAuth () {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth must be used within an AuthProvider')
   return ctx
 }
-

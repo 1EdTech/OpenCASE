@@ -64,7 +64,7 @@ export default function MembersDialog({
   onClose: () => void
   api: CaseApiClient
   tenantId: string
-  /** Keycloak user id (JWT sub) — used to avoid removing yourself accidentally without confirm. */
+  /** Signed-in user id — used to avoid removing yourself accidentally without confirm. */
   currentUserId?: string | null
   /** Only a System Admin can grant System Admin, or change or delete a System Admin. */
   canManageSystemAdmins?: boolean

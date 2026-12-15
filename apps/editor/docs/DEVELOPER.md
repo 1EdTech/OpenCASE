@@ -78,4 +78,4 @@ The test suite covers the pure modules — reducer, graph mapping, CASE package 
 - **Vite** (build + dev server)
 - **Tailwind CSS v4** + shadcn/ui
 - **Vitest** (testing)
-- **oidc-client-ts** (authentication)
+- **better-auth** (authentication via OpenCASE `/api/auth`)

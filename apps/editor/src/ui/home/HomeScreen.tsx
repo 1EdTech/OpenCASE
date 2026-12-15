@@ -1,4 +1,4 @@
-import { PlusIcon, ArrowPathIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ArrowRightStartOnRectangleIcon, CloudArrowDownIcon, KeyIcon, ArrowUpTrayIcon, UsersIcon, GlobeAltIcon } from '@heroicons/react/24/solid'
+import { PlusIcon, ArrowPathIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ArrowRightStartOnRectangleIcon, CloudArrowDownIcon, KeyIcon, ArrowUpTrayIcon, UsersIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 import { CodeBracketSquareIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/ui/shared/components/ui/button'
@@ -9,12 +9,20 @@ import UploadFrameworkDialog from '@/ui/home/UploadFrameworkDialog'
 import ApiKeysDialog from '@/ui/home/ApiKeysDialog'
 import MembersDialog from '@/ui/home/MembersDialog'
 import CgeCredentialsDialog from '@/ui/home/CgeCredentialsDialog'
+import SsoDialog from '@/ui/home/SsoDialog'
+import ChangePasswordDialog from '@/ui/home/ChangePasswordDialog'
 import type { Framework } from '@/domain/framework/model/types'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { getAppConfig } from '@/app/config'
 import { CaseApiClient, type CfDocumentSummary } from '@/infrastructure/caseApi/CaseApiClient'
 import { createFetchHttpClient } from '@/infrastructure/caseApi/http'
-import { tokenHasCaseOwner, tokenHasSystemAdmin, decodeJwtPayload } from '@/infrastructure/auth/tokenScopes'
+import {
+  tokenHasCaseOwner,
+  tokenHasSystemAdmin,
+  decodeJwtPayload,
+  scopesHaveCaseOwner,
+  scopesHaveSystemAdmin,
+} from '@/infrastructure/auth/tokenScopes'
 import { ADOPTION_STATUS_OPTIONS } from '@/domain/framework/model/adoptionStatus'
 
 /** Compute initials from a display name */
@@ -43,6 +51,7 @@ function UserAvatarMenu({
   onChangePassword,
   onApiKeys,
   onMembers,
+  onSso,
   onCgeCredentials,
 }: Readonly<{
   userName?: string
@@ -52,6 +61,7 @@ function UserAvatarMenu({
   onChangePassword?: () => void
   onApiKeys?: () => void
   onMembers?: () => void
+  onSso?: () => void
   onCgeCredentials?: () => void
 }>) {
   const [open, setOpen] = useState(false)
@@ -109,6 +119,17 @@ function UserAvatarMenu({
               >
                 <UsersIcon className="h-4 w-4 text-gray-500" aria-hidden />
                 Members
+              </button>
+            ) : null}
+            {isAuthenticated && onSso ? (
+              <button
+                role="menuitem"
+                type="button"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-[#2E2F2F] hover:bg-gray-50"
+                onClick={() => { onSso(); setOpen(false) }}
+              >
+                <LockClosedIcon className="h-4 w-4 text-gray-500" aria-hidden />
+                SSO
               </button>
             ) : null}
             {isAuthenticated && onApiKeys ? (
@@ -170,6 +191,8 @@ export default function HomeScreen({
   const [uploadOpen, setUploadOpen] = useState(false)
   const [apiKeysOpen, setApiKeysOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
+  const [ssoOpen, setSsoOpen] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const [cgeCredentialsOpen, setCgeCredentialsOpen] = useState(false)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
   const actionsMenuRef = useRef<HTMLDivElement | null>(null)
@@ -183,14 +206,21 @@ export default function HomeScreen({
     globalThis.addEventListener('pointerdown', onPointerDown)
     return () => globalThis.removeEventListener('pointerdown', onPointerDown)
   }, [actionsMenuOpen])
-  const { status, tenantId, userName, signOut, getAccessToken, changePassword, accessToken } = useAuth()
+  const { status, tenantId, userName, user, signOut, getAccessToken, changePassword, accessToken, scopes } = useAuth()
   const cfg = getAppConfig()
-  const isTenantAdmin = useMemo(() => tokenHasCaseOwner(accessToken), [accessToken])
-  const isSystemAdmin = useMemo(() => tokenHasSystemAdmin(accessToken), [accessToken])
+  const isTenantAdmin = useMemo(
+    () => tokenHasCaseOwner(accessToken) || scopesHaveCaseOwner(scopes),
+    [accessToken, scopes],
+  )
+  const isSystemAdmin = useMemo(
+    () => tokenHasSystemAdmin(accessToken) || scopesHaveSystemAdmin(scopes),
+    [accessToken, scopes],
+  )
   const currentUserId = useMemo(() => {
+    if (user?.id) return user.id
     const payload = decodeJwtPayload(accessToken)
     return typeof payload?.sub === 'string' ? payload.sub : null
-  }, [accessToken])
+  }, [accessToken, user])
 
   const api = useMemo(() => new CaseApiClient(createFetchHttpClient(cfg.opencaseBaseUrl, { getAccessToken })), [cfg.opencaseBaseUrl, getAccessToken])
 
@@ -532,8 +562,9 @@ export default function HomeScreen({
           tenantId={tenantId ?? undefined}
           isAuthenticated={isAuthenticated}
           onSignOut={isAuthenticated ? () => void signOut() : undefined}
-          onChangePassword={isAuthenticated && changePassword ? () => void changePassword() : undefined}
+          onChangePassword={isAuthenticated && changePassword ? () => setChangePasswordOpen(true) : undefined}
           onMembers={isAuthenticated && isTenantAdmin ? () => setMembersOpen(true) : undefined}
+          onSso={isAuthenticated && isTenantAdmin ? () => setSsoOpen(true) : undefined}
           onApiKeys={isAuthenticated && isTenantAdmin ? () => setApiKeysOpen(true) : undefined}
           onCgeCredentials={isAuthenticated && isTenantAdmin ? () => setCgeCredentialsOpen(true) : undefined}
         />
@@ -1039,7 +1070,7 @@ export default function HomeScreen({
           onClose={() => setApiKeysOpen(false)}
           api={api}
           tenantId={tenantId}
-          tokenEndpoint={`${cfg.oidcAuthority}/protocol/openid-connect/token`}
+          tokenEndpoint={`${cfg.opencaseBaseUrl.replace(/\/+$/, '')}${cfg.authBasePath}/oauth2/token`}
         />
       )}
 
@@ -1055,11 +1086,28 @@ export default function HomeScreen({
       )}
 
       {tenantId && isTenantAdmin && (
+        <SsoDialog
+          open={ssoOpen}
+          onClose={() => setSsoOpen(false)}
+          api={api}
+          tenantId={tenantId}
+        />
+      )}
+
+      {tenantId && isTenantAdmin && (
         <CgeCredentialsDialog
           open={cgeCredentialsOpen}
           onClose={() => setCgeCredentialsOpen(false)}
           api={api}
           tenantId={tenantId}
+        />
+      )}
+
+      {changePassword && (
+        <ChangePasswordDialog
+          open={changePasswordOpen}
+          onClose={() => setChangePasswordOpen(false)}
+          onChangePassword={changePassword}
         />
       )}
 
