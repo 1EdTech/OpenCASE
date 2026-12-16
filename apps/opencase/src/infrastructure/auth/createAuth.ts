@@ -87,6 +87,8 @@ export function createAuth (opts: CreateAuthOptions) {
       bearer(),
       jwt({
         disableSettingJwtHeader: true,
+        // OidcJwtVerifier checks access tokens with RS256 only; the plugin's default is EdDSA.
+        jwks: { keyPairConfig: { alg: 'RS256' } },
         jwt: {
           issuer: `${opts.baseURL}/api/auth`,
           expirationTime: '1h',
