@@ -4,6 +4,7 @@
 # This enables:
 # - OpenCASE: ts-node-dev auto-restart on source changes
 # - Editor: Vite dev server with HMR, instead of the static build
+# - Mailpit: catches Keycloak's email (http://localhost:8025)
 #
 # Networking (HTTP/HTTPS, ports) is controlled by .env — not this file.
 
@@ -20,6 +21,11 @@ services:
       - ./apps/opencase/tsconfig.json:/app/tsconfig.json:ro
       # Data directory (already in base, but explicit here)
       - ./apps/opencase/data:/app/data
+    environment:
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+    depends_on:
+      - mailpit
     # Remove restart policy for dev (fail fast, see errors)
     restart: "no"
 
@@ -35,6 +41,15 @@ services:
       - ./apps/editor/index.html:/app/index.html
       # Exclude node_modules from mount
       - editor_node_modules:/app/node_modules
+
+  # Local SMTP that catches all email. Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"   # Web UI for viewing captured emails
+      - "1025:1025"   # SMTP server
+    networks:
+      - opencasenet
 
 volumes:
   editor_node_modules:
