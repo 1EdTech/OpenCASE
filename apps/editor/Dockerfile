@@ -2,7 +2,8 @@
 # It reads its settings from OPENCASE_* variables when the container starts (docker/runtime-config.sh).
 # For hot reload, docker-compose.dev.yml runs the Vite dev server from Dockerfile.dev instead.
 
-FROM node:22-alpine AS build
+# The static build is the same for every platform, so build it on the builder's own.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 
 WORKDIR /app
 
