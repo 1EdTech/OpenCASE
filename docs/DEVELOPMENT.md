@@ -51,7 +51,7 @@ docker-compose up --build
 |---------|---------------|-------------|
 | Traefik | 3000 | Reverse proxy (main entry point) |
 | Traefik Dashboard | 8080 | Traefik admin UI |
-| Editor | 5173 | React frontend with hot-reload |
+| Editor | 5173 | React frontend (nginx; the Vite dev server in dev mode) |
 | OpenCASE | 8080 | CASE API backend |
 | Keycloak | 8080 | OIDC identity provider |
 | Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP) |
@@ -195,6 +195,7 @@ monorepo/
 └── apps/
     ├── editor/               # React frontend
     │   ├── Dockerfile
+    │   ├── Dockerfile.dev
     │   ├── src/
     │   │   ├── app/          # App shell, providers, routing
     │   │   ├── domain/       # CASE entities (Framework, Item, Association)
