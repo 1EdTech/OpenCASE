@@ -173,26 +173,19 @@ services:
       - "traefik.http.services.opencase.loadbalancer.server.port=8080"
 
   # =============================================================================
-  # Editor - React Frontend (Vite Dev Server)
+  # Editor - React Frontend (static build served by nginx; docker-compose.dev.yml runs Vite)
   # =============================================================================
   editor:
     build:
       context: ./apps/editor
       dockerfile: Dockerfile
     environment:
-      # All URLs constructed from base variables (scheme://host:port)
-      - VITE_OPENCASE_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
-      - VITE_OIDC_AUTHORITY=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/realms/${KEYCLOAK_REALM:-opencase}
-      - VITE_OIDC_CLIENT_ID_PREFIX=${OIDC_CLIENT_ID_PREFIX:-tenant-}
+      # The editor's settings (see apps/editor/docker/runtime-config.sh). URLs are built from base variables (scheme://host:port)
+      - OPENCASE_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
+      - OPENCASE_OIDC_AUTHORITY=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/realms/${KEYCLOAK_REALM:-opencase}
+      - OPENCASE_OIDC_CLIENT_ID_PREFIX=${OIDC_CLIENT_ID_PREFIX:-tenant-}
       # The tenant users sign in to (defaults to system when empty)
-      - VITE_DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
-    volumes:
-      # Mount source for hot-reload
-      - ./apps/editor/src:/app/src
-      - ./apps/editor/public:/app/public
-      - ./apps/editor/index.html:/app/index.html
-      # Exclude node_modules from mount
-      - editor_node_modules:/app/node_modules
+      - OPENCASE_DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
     networks:
       - opencasenet
     depends_on:
@@ -213,7 +206,6 @@ networks:
     driver: bridge
 
 volumes:
-  editor_node_modules:
   keycloak_data:
   letsencrypt_data:
   # OpenCASE data uses bind mount: ./apps/opencase/data:/app/data

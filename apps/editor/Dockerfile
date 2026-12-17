@@ -1,22 +1,24 @@
-# Development Dockerfile for the CASE Editor
-# Runs Vite dev server with hot-reload support
+# Production image for the CASE Editor: the static build, served by nginx.
+# It reads its settings from OPENCASE_* variables when the container starts (docker/runtime-config.sh).
+# For hot reload, docker-compose.dev.yml runs the Vite dev server from Dockerfile.dev instead.
 
-FROM node:22-alpine
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# Install dependencies first (better layer caching)
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 
-RUN npm install
+RUN npm ci
 
-# Copy source files (will be overridden by volume mounts in dev)
 COPY . .
 
-# Expose Vite dev server port
-EXPOSE 5173
+RUN npm run build
 
-# Run Vite dev server
-# --host 0.0.0.0 allows access from outside container
-# --strictPort ensures it fails if port is unavailable
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+FROM nginx:1.28-alpine
+
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx runs the scripts in /docker-entrypoint.d/ before it starts, and does not start if one fails.
+COPY --chmod=755 docker/runtime-config.sh /docker-entrypoint.d/40-opencase-runtime-config.sh
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 5173

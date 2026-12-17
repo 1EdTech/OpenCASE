@@ -350,4 +350,4 @@ There is no dedicated `POST /CFItems` or `POST /CFAssociations` management endpo
 
 ## Sign-in tenant
 
-Every user signs in to one OpenCASE tenant: `DEFAULT_TENANT_ID` (`VITE_DEFAULT_TENANT_ID` in the editor), or `system` when that is empty. The SPA starts the Keycloak OIDC redirect with `client_id = tenant-<tenantId>` (or whatever prefix you configured). There is no tenant picker or tenant lookup endpoint.
+Every user signs in to one OpenCASE tenant: `DEFAULT_TENANT_ID` (`OPENCASE_DEFAULT_TENANT_ID` in the editor), or `system` when that is empty. The SPA starts the Keycloak OIDC redirect with `client_id = tenant-<tenantId>` (or whatever prefix you configured). There is no tenant picker or tenant lookup endpoint.
