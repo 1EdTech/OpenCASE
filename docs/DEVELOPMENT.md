@@ -185,12 +185,7 @@ docker-compose down -v
 
 ## Releases
 
-To release, run the **Release** workflow on main (Actions → Release → Run workflow) and pick the part of the version to increase: patch, minor or major. It publishes the API and editor images for linux/amd64 and linux/arm64, then tags the commit `vX.Y.Z` and creates a GitHub release with notes from the merged pull requests.
-
-| Image | Tags |
-|-------|------|
-| `ghcr.io/1edtech/opencase` | `X.Y.Z`, `X.Y`, `X` (from 1.0.0), `latest` |
-| `ghcr.io/1edtech/opencase-editor` | `X.Y.Z`, `X.Y`, `X` (from 1.0.0), `latest` |
+To release, run the **Release** workflow on main (Actions → Release → Run workflow) and pick the part of the version to increase: patch, minor or major. It publishes the API and editor images, `ghcr.io/1edtech/opencase` and `ghcr.io/1edtech/opencase-editor`, for linux/amd64 and linux/arm64 and tagged `X.Y.Z`. Then it tags the commit `vX.Y.Z` and creates a GitHub release with notes from the merged pull requests.
 
 The editor image reads its settings from `OPENCASE_*` variables when it starts: see `apps/editor/docker/runtime-config.sh`.
 

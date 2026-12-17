@@ -72,15 +72,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # Tags 1.2.3, 1.2, 1 (not for 0.x) and latest. The image name is lowercased.
+      # Tags X.Y.Z only. The image name is lowercased.
       - id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.version.outputs.version }}
-            type=semver,pattern={{major}},value=v${{ needs.version.outputs.version }},enable=${{ !startsWith(needs.version.outputs.version, '0.') }}
+          tags: type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
+          flavor: latest=false
 
       - uses: docker/build-push-action@v7
         with:
