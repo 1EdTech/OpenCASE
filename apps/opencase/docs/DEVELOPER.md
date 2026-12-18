@@ -402,6 +402,17 @@ connections must provide both URLs. Always set
 
 ---
 
+## Roadmap
+
+- Full implementation of all CASE endpoints
+- Automated index regeneration tool
+- JSON Schema validation for admin payloads
+- Optional read/write locking for concurrent edits
+- Plugin system for alternate persistence engines (Mongo, Neo4j, S3)
+- Certification test suite automation
+
+---
+
 ## Contributing
 
 Issues and PRs welcome — this is a reference implementation, so clarity over cleverness. If adding persistence engines or admin operations, follow the Clean Architecture boundaries.
