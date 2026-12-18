@@ -3,7 +3,7 @@ services:
   # Traefik - Reverse Proxy
   # =============================================================================
   traefik:
-    image: traefik:v3
+    image: traefik:v3.7.20
     environment:
       - DOCKER_API_VERSION=1.45
       # ACME email for Let's Encrypt (only used in HTTPS mode)
@@ -40,7 +40,20 @@ services:
       # Proxy settings for running behind Traefik
       - KC_PROXY_HEADERS=xforwarded
       - KC_HTTP_RELATIVE_PATH=/
+      # Turns off the JVM code behind CVE-2026-114938 (Java4Shell).
+      - JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics
     command: ["start-dev", "--http-port=8080"]
+    # OpenCASE sets up the realm when it starts, so it waits until Keycloak is ready.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3; grep -q '200 OK' <&3"
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     volumes:
       # Persist Keycloak data (H2 database, realm config)
       - keycloak_data:/opt/keycloak/data
@@ -125,7 +138,8 @@ services:
     networks:
       - opencasenet
     depends_on:
-      - keycloak
+      keycloak:
+        condition: service_healthy
     labels:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"

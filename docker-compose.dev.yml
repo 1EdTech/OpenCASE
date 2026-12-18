@@ -44,7 +44,7 @@ services:
 
   # Local SMTP that catches all email. Web UI: http://localhost:8025
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.34.1
     ports:
       - "8025:8025"   # Web UI for viewing captured emails
       - "1025:1025"   # SMTP server
