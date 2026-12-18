@@ -1,0 +1,19 @@
+# Runs the published images of an OpenCASE release instead of building them from source.
+# install.sh selects this file in .env (COMPOSE_FILE) and sets OPENCASE_VERSION, e.g. 1.2.3.
+
+services:
+  traefik:
+    restart: unless-stopped
+
+  keycloak:
+    restart: unless-stopped
+
+  opencase:
+    image: ghcr.io/1edtech/opencase:${OPENCASE_VERSION:?Set OPENCASE_VERSION to a release, e.g. 1.2.3}
+    build: !reset null
+    restart: unless-stopped
+
+  editor:
+    image: ghcr.io/1edtech/opencase-editor:${OPENCASE_VERSION:?Set OPENCASE_VERSION to a release, e.g. 1.2.3}
+    build: !reset null
+    restart: unless-stopped

@@ -1,95 +1,74 @@
 # Get Started with OpenCASE
 
-Deploy the full OpenCASE stack with a single command.
+Install OpenCASE on a server with one command.
 
 ## What you need
 
 - A Linux server connected to the internet (Ubuntu 22.04+ recommended). A small instance on AWS, GCP, Azure, or any cloud provider is sufficient for most use cases.
-- **Docker** and **Docker Compose** installed on the server
-- **Git** installed on the server
+- **Docker** with **Docker Compose 2.24 or later** installed on the server
 - A **domain name** pointing to your server (e.g. `case.example.com`) — required for automatic HTTPS via Let's Encrypt
 - Ports **80** and **443** open in your firewall
 
 ---
 
-## Step 1 — Clone the repository
+## Install
+
+On the server, run:
 
 ```bash
-git clone git@github.com:1EdTech/OpenCASE.git
-cd OpenCASE
+bash <(curl -fsSL https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh)
 ```
 
----
+The script asks for your domain name and an email address for Let's Encrypt. Then it:
 
-## Step 2 — Configure
+1. downloads the latest release into `./opencase`
+2. writes the settings to `./opencase/.env`, with a new random admin password
+3. starts OpenCASE from the release's published images
+4. waits until OpenCASE responds, then prints its address and how to sign in
 
-Copy the environment template and edit it:
+To read the script before running it, download it first: `curl -fsSLO https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh`, then `bash install.sh`.
 
-```bash
-cp docs/env.example .env
-```
-
-Set three values in `.env`:
-
-| Variable | Purpose | Example |
-|----------|---------|---------|
-| `OPENCASE_HOSTNAME` | Your server's domain name | `case.example.com` |
-| `ADMIN_PASSWORD` | Shared admin password for all services | a strong password |
-| `ACME_EMAIL` | Email for Let's Encrypt certificate alerts | `you@example.com` |
-
-The `.env` file defaults to HTTPS mode. All service URLs are constructed automatically from these variables — no other changes are needed.
-
-> **Local / HTTP-only mode:** To run without TLS (e.g. on `localhost`), comment out the HTTPS block at the top of `.env` and uncomment the HTTP block. See the comments in the file for details.
+- **A particular release:** `bash install.sh 1.2.3`. The [releases](https://github.com/1EdTech/OpenCASE/releases) list them.
+- **Try it on your own computer:** answer `localhost`. OpenCASE then runs at http://localhost:3000, reachable only from that computer.
+- **Without prompts:** set `OPENCASE_HOSTNAME` and `ACME_EMAIL` in the environment.
 
 ---
 
-## Step 3 — Start
+## Log in
 
-```bash
-docker compose up --build
-```
-
-The first run builds images, pulls dependencies, obtains a TLS certificate, and configures Keycloak automatically. This takes a few minutes. Subsequent starts are much faster.
-
-> **Tip:** Add `-d` to run in the background, then `docker compose logs -f` to follow logs.
-
----
-
-## Step 4 — Verify
-
-Once the logs settle, open your browser:
-
-| URL | What |
-|-----|------|
-| `https://YOUR_DOMAIN` | Editor UI |
-| `https://YOUR_DOMAIN/health` | API health check (JSON) |
-| `https://YOUR_DOMAIN/admin/` | Keycloak admin console |
-
----
-
-## Step 5 — Log in
-
-A system admin account is created on first startup:
+The script prints the password of the system admin account:
 
 | Field | Value |
 |-------|-------|
 | Email | `system-admin@local` |
-| Password | The `ADMIN_PASSWORD` from `.env` |
+| Password | `ADMIN_PASSWORD` in `opencase/.env` |
 
-Sign in at the Editor UI to start creating frameworks.
+Sign in at your domain to start creating frameworks.
 
-To access the Keycloak admin console, use username `admin` with the same `ADMIN_PASSWORD`.
+To access the Keycloak admin console (`https://YOUR_DOMAIN/admin/`), use username `admin` with the same password.
 
 ---
 
-## Managing the stack
+## Managing OpenCASE
+
+Run these in the `opencase` folder:
 
 ```bash
-docker compose down              # stop all services
-docker compose down -v           # stop and remove all data
-docker compose up --build        # restart / rebuild after changes
-docker compose logs -f opencase  # follow logs for a specific service
+docker compose ps                # see the services
+docker compose logs -f opencase  # follow the logs of one service
+docker compose down              # stop OpenCASE
+docker compose up -d             # start it again
 ```
+
+OpenCASE starts again by itself after the server restarts.
+
+To update, run the install command again with `OPENCASE_DIR` set to the `opencase` folder. It keeps your settings and data. Add a version to pick the release; without one, you get the latest:
+
+```bash
+OPENCASE_DIR=$HOME/opencase bash <(curl -fsSL https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh) 1.2.3
+```
+
+The script prints this command for your install when it finishes.
 
 ---
 
@@ -105,9 +84,23 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data is stored on the host filesystem via a bind mount under `apps/opencase/data/`. Back it up by copying that directory.
+Framework data is stored on the host filesystem under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
 
-Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes.
+Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes. `docker compose down -v` deletes them.
+
+---
+
+## Install from source
+
+To run code that is not released, build the images yourself:
+
+```bash
+git clone https://github.com/1EdTech/OpenCASE.git
+cd OpenCASE
+cp docs/env.example .env
+```
+
+In `.env`, set `OPENCASE_HOSTNAME` (your domain), `ADMIN_PASSWORD` (a strong password) and `ACME_EMAIL` (for Let's Encrypt). The file defaults to HTTPS mode; its comments describe HTTP-only mode for `localhost`. Then start it with `docker compose up -d --build`. The first run builds the images, so it takes a few minutes.
 
 ---
 
@@ -119,12 +112,13 @@ Keycloak data (users, realm configuration) and TLS certificates are stored in Do
 
 **Connection refused** — Check that ports 80/443 are open in your firewall and all containers are running (`docker compose ps`).
 
-**Authentication errors after changing hostname** — Verify `OPENCASE_HOSTNAME` in `.env` matches your domain, then restart with `docker compose down && docker compose up --build`.
+**Authentication errors after changing hostname** — Verify `OPENCASE_HOSTNAME` in `.env` matches your domain, then restart with `docker compose down && docker compose up -d`.
+
+**"Docker already has data of a Compose project"** — An earlier OpenCASE in a folder with the same name left Keycloak data, which keeps its own admin password. Install in a folder with another name (`OPENCASE_DIR=$PWD/opencase2`), or remove the volumes the message lists.
 
 ---
 
 ## Next steps
 
-- Change the default admin passwords
 - Create a tenant via the Editor UI and start building frameworks
 - Read the [Editor overview](../apps/editor/README.md) and [OpenCASE overview](../apps/opencase/README.md)
