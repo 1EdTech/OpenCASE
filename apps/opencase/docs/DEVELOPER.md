@@ -8,40 +8,7 @@ For a non-technical overview, see the [OpenCASE README](../README.md).
 
 ## Getting Started
 
-### Install dependencies
-
-```bash
-npm install
-```
-
-### Run in dev mode
-
-```bash
-npm run dev
-```
-
-API is available at: http://localhost:8080
-
-#### Health check:
-
-```
-GET /health
-```
-
-### Build for production
-
-```bash
-npm run build
-npm start
-```
-
-### Using Docker
-
-```bash
-docker-compose up --build
-```
-
-Mount your CASE data at: `./data:/app/data`
+Run OpenCASE from the repository root: see [DEVELOPMENT.md](../../../docs/DEVELOPMENT.md). The API's health check is `GET /health`.
 
 ---
 
@@ -189,15 +156,7 @@ OpenCASE uses a **single Keycloak realm** with **one OAuth client per tenant** (
 
 ## Configuration
 
-### Environment variables
-
-| Variable | Description | Default |
-|-|-|-|
-| PORT | HTTP port | 8080 |
-| CASE_DATA_DIR | Root of data directory | ./data |
-| JWT_PUBLIC_KEY | RSA public key for validation | none |
-| JWT_ISSUER | JWT issuer | example-issuer |
-| JWT_AUDIENCE | JWT audience | example-audience |
+[env.example](../../../docs/env.example) describes the settings.
 
 ---
 
@@ -440,17 +399,6 @@ Import body example: `{ "frameworkId": "...", "sourceUri": "https://publisher/..
 for legacy tenant records that do not contain endpoint fields. New or updated
 connections must provide both URLs. Always set
 `CGE_CREDENTIALS_ENCRYPTION_KEY` before storing credentials.
-
----
-
-## Roadmap
-
-- Full implementation of all CASE endpoints
-- Automated index regeneration tool
-- JSON Schema validation for admin payloads
-- Optional read/write locking for concurrent edits
-- Plugin system for alternate persistence engines (Mongo, Neo4j, S3)
-- Certification test suite automation
 
 ---
 
