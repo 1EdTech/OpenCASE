@@ -62,7 +62,13 @@ docker compose up -d             # start it again
 
 OpenCASE starts again by itself after the server restarts.
 
-To update to the latest release, run the install command again from the same directory. It keeps your settings and data. To pick the release, add its version: `bash install.sh 1.2.3`.
+To update, run the install command again with `OPENCASE_DIR` set to the `opencase` folder. It keeps your settings and data. Add a version to pick the release; without one, you get the latest:
+
+```bash
+OPENCASE_DIR=$HOME/opencase bash <(curl -fsSL https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh) 1.2.3
+```
+
+The script prints this command for your install when it finishes.
 
 ---
 
@@ -78,7 +84,7 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data is stored on the host filesystem under `opencase/apps/opencase/data/`. Back it up by copying that directory.
+Framework data is stored on the host filesystem under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
 
 Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes. `docker compose down -v` deletes them.
 

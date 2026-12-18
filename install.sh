@@ -18,7 +18,8 @@ set -o errtrace -o errexit -o nounset -o pipefail
 
 repo=1EdTech/OpenCASE
 dir="${OPENCASE_DIR:-$PWD/opencase}"
-version="" password="" url=""
+release_compose_file=docker-compose.yml:docker-compose.release.yml
+version="" host="" password="" url=""
 
 function fail() {
   echo "install.sh: $*" >&2
@@ -44,13 +45,12 @@ function env_value() {
   awk -v key="$1" 'index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' .env
 }
 
-# Replaces or adds KEY=VALUE in .env, keeping the file's permissions.
+# Replaces or adds KEY=VALUE in .env. The rename replaces .env in one step, so it is never left half written.
 function set_env() (
   umask 077
   awk -v key="$1" -v value="$2" 'index($0, key "=") == 1 { print key "=" value; found = 1; next } { print }
     END { if (!found) print key "=" value }' .env >.env.new
-  cat .env.new >.env
-  rm .env.new
+  mv .env.new .env
 )
 
 function check_prerequisites() {
@@ -79,11 +79,31 @@ function resolve_version() {
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "No OpenCASE release found: $version"
 }
 
+# Downloads the whole release and checks it before it changes any file in the folder.
 function download_release() {
+  local tarball
+  tarball="$(mktemp)"
   echo "Downloading OpenCASE $version to $dir"
-  curl -fsSL "https://github.com/$repo/archive/refs/tags/v$version.tar.gz" | tar -xzf - --strip-components=1 ||
+  if ! curl -fsSL -o "$tarball" "https://github.com/$repo/archive/refs/tags/v$version.tar.gz"; then
+    rm -f "$tarball"
     fail "Cannot download OpenCASE $version."
-  [[ -f docker-compose.release.yml ]] || fail "OpenCASE $version predates this script: install a later release."
+  fi
+  if ! tar -tzf "$tarball" | awk '/^[^\/]*\/docker-compose\.release\.yml$/ { found = 1 } END { exit !found }'; then
+    rm -f "$tarball"
+    fail "OpenCASE $version predates this script: install a later release."
+  fi
+  tar -xzf "$tarball" --strip-components=1 || fail "Cannot extract OpenCASE $version from $tarball."
+  rm -f "$tarball"
+}
+
+# The folder holds an earlier install.sh install, or nothing: the release must not overwrite other files.
+function check_folder() {
+  if [[ -f .env ]]; then
+    [[ "$(env_value COMPOSE_FILE)" == "$release_compose_file" ]] ||
+      fail "$dir/.env was not written by install.sh. Install in a new folder (OPENCASE_DIR)."
+  else
+    [[ -z "$(ls -A)" ]] || fail "$dir is not empty. Install in a new folder (OPENCASE_DIR)."
+  fi
 }
 
 # Keycloak keeps its first admin password, so data of an earlier install would refuse a new one.
@@ -120,19 +140,24 @@ ACME_EMAIL=$ACME_EMAIL
 EOF
 }
 
-# Writes .env for a new install, with a new admin password.
-function write_settings() {
-  local host tls
+# Asks for and checks the settings of a new install, before anything is downloaded.
+function ask_settings() {
   ask OPENCASE_HOSTNAME "Domain name of this server, or localhost to try OpenCASE here" localhost
   host="$(printf '%s' "$OPENCASE_HOSTNAME" | tr '[:upper:]' '[:lower:]')"
+  [[ "$host" == localhost ]] && return
+  [[ "$host" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$ ]] ||
+    fail "Give a domain name for HTTPS, or localhost: $host"
+  ask ACME_EMAIL "Email for Let's Encrypt certificate notices"
+  [[ "$ACME_EMAIL" == ?*@?* ]] || fail "Give an email address for Let's Encrypt: $ACME_EMAIL"
+  echo "The domain $host must point to this server, with ports 80 and 443 open, for its certificate."
+}
+
+# Writes .env for a new install, with a new admin password.
+function write_settings() {
+  local tls
   if [[ "$host" == localhost ]]; then
     tls="$(local_settings)"
   else
-    [[ "$host" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$ ]] ||
-      fail "Give a domain name for HTTPS, or localhost: $host"
-    ask ACME_EMAIL "Email for Let's Encrypt certificate notices"
-    [[ "$ACME_EMAIL" == ?*@?* ]] || fail "Give an email address for Let's Encrypt: $ACME_EMAIL"
-    echo "The domain $host must point to this server, with ports 80 and 443 open, for its certificate."
     tls="$(https_settings)"
   fi
   password="$(secret 16)"
@@ -140,7 +165,7 @@ function write_settings() {
     umask 077
     cat >.env <<EOF
 # Written by install.sh. docs/env.example describes every setting.
-COMPOSE_FILE=docker-compose.yml:docker-compose.release.yml
+COMPOSE_FILE=$release_compose_file
 OPENCASE_VERSION=$version
 OPENCASE_HOSTNAME=$host
 $tls
@@ -155,12 +180,26 @@ EOF
 # Moves an existing install to this release, keeping its settings and data.
 function update_settings() {
   echo "Keeping the settings in $dir/.env"
-  set_env COMPOSE_FILE docker-compose.yml:docker-compose.release.yml
+  set_env COMPOSE_FILE "$release_compose_file"
   set_env OPENCASE_VERSION "$version"
 }
 
+# Compose prefers exported variables to .env, so it starts without those that .env sets.
 function start() {
+  local key
+  while IFS='=' read -r key _; do
+    if [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]]; then unset "$key"; fi
+  done <.env
   docker compose up -d --remove-orphans || fail 'OpenCASE did not start: see the messages above.'
+}
+
+# Succeeds when $url$1 answers. The editor answers any path, so /health must give the API's own answer.
+function responds() {
+  if [[ "$1" == /health ]]; then
+    curl -fs --max-time 10 ${resolve[@]+"${resolve[@]}"} "$url$1" | grep '"status":"ok"' >/dev/null
+  else
+    curl -fs --max-time 10 -o /dev/null ${resolve[@]+"${resolve[@]}"} "$url$1"
+  fi
 }
 
 # Waits until OpenCASE responds and Keycloak shows the editor's sign-in page, which OpenCASE sets up.
@@ -180,7 +219,7 @@ function wait_until_ready() {
   echo "Waiting for OpenCASE at $url"
   deadline=$((SECONDS + 300))
   for path in /health "$signin" /; do
-    until curl -fs -o /dev/null ${resolve[@]+"${resolve[@]}"} "$url$path"; do
+    until responds "$path"; do
       ((SECONDS < deadline)) || fail "$url$path did not respond in 5 minutes. See: docker compose ps; docker compose logs"
       sleep 5
     done
@@ -195,7 +234,7 @@ function print_summary() {
     echo "It is ADMIN_PASSWORD in $dir/.env, also for the Keycloak admin console ($url/admin/, user admin)."
   fi
   echo "Manage it in $dir with docker compose: ps, logs -f, down, up -d."
-  echo "To update: OPENCASE_DIR=$dir bash install.sh [VERSION]"
+  echo "To update: OPENCASE_DIR=$dir bash <(curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh) [VERSION]"
 }
 
 function main() {
@@ -203,11 +242,14 @@ function main() {
   resolve_version "${1:-}"
   mkdir -p "$dir"
   cd "$dir"
-  download_release
+  check_folder
   if [[ -f .env ]]; then
+    download_release
     update_settings
   else
     check_no_earlier_data
+    ask_settings
+    download_release
     write_settings
   fi
   start
