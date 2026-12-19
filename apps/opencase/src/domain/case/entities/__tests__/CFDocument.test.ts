@@ -1,5 +1,5 @@
-import { CFDocument } from '../CFDocument';
-import { CaseVersion, TenantId } from '../../value-objects/Identifiers';
+import { CFDocument } from '../CFDocument.js';
+import { CaseVersion, TenantId } from '../../value-objects/Identifiers.js';
 
 describe('CFDocument', () => {
   const tenantId: TenantId = 'test-tenant';

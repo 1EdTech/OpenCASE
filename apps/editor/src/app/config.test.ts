@@ -11,8 +11,7 @@ describe('getAppConfig', () => {
   it('reads the settings from runtime-config.js', () => {
     const config = {
       opencaseBaseUrl: 'https://case.example.org',
-      oidcAuthority: 'https://case.example.org/realms/opencase',
-      oidcClientIdPrefix: 'tenant-',
+      authBasePath: '/api/auth',
       defaultTenantId: 'system',
     }
     ;(window as ConfigWindow).OPENCASE_CONFIG = config

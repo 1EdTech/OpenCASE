@@ -4,7 +4,7 @@
 # This enables:
 # - OpenCASE: ts-node-dev auto-restart on source changes
 # - Editor: Vite dev server with HMR, instead of the static build
-# - Mailpit: catches Keycloak's email (http://localhost:8025)
+# - Mailpit: catches password-reset email (http://localhost:8025)
 #
 # Networking (HTTP/HTTPS, ports) is controlled by .env — not this file.
 

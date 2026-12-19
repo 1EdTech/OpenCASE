@@ -31,7 +31,7 @@ Every education system organises what students should learn into structured docu
 
 ![Architecture Overview](docs/assets/architecture-overview.png)
 
-The platform runs as a set of coordinated services behind a single entry point. The visual editor connects to the publishing server, which stores and serves frameworks. A dedicated identity service handles sign-in, access controls, and tenant isolation. All traffic is routed through a reverse proxy that provides a unified address and, in production, automatic TLS certificates.
+The platform runs as a set of coordinated services behind a single entry point. The visual editor connects to the publishing server, which stores and serves frameworks. Identity is handled in-process by Better Auth (sessions, OAuth clients, and per-tenant SSO) with SQLite at `data/auth.sqlite`. All traffic is routed through a reverse proxy that provides a unified address and, in production, automatic TLS certificates.
 
 ## Getting started
 

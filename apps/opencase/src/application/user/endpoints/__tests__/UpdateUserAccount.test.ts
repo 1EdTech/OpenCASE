@@ -1,7 +1,7 @@
-import { UpdateUserAccount } from '../UpdateUserAccount'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { PasswordHasher } from '../../services/PasswordHasher'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
+import { UpdateUserAccount } from '../UpdateUserAccount.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { PasswordHasher } from '../../services/PasswordHasher.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
 
 describe('UpdateUserAccount', () => {
   let mockAccountRepo: jest.Mocked<UserAccountRepository>

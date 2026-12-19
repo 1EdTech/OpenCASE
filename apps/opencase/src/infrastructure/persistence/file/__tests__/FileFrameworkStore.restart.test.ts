@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { FileFrameworkStore } from '../FileFrameworkStore'
+import { FileFrameworkStore } from '../FileFrameworkStore.js'
 
 describe('FileFrameworkStore — index survives a server restart', () => {
   const tenantId = 'test-tenant'

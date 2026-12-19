@@ -1,4 +1,4 @@
-import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
+import type { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
 
 export interface CFDocumentSummary {
   sourcedId: string

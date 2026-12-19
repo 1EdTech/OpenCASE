@@ -1,4 +1,4 @@
-import { FileFrameworkStore } from '../FileFrameworkStore'
+import { FileFrameworkStore } from '../FileFrameworkStore.js'
 
 describe('FileFrameworkStore — public access is independent of license', () => {
   const tenantId = 'test-tenant'

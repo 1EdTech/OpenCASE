@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express'
-import { makeAuthMiddleware, makeOptionalAuthMiddleware } from '../auth'
+import { makeAuthMiddleware, makeOptionalAuthMiddleware } from '../auth.js'
 import { type JwtPayload } from 'jsonwebtoken'
 
 describe('makeAuthMiddleware', () => {

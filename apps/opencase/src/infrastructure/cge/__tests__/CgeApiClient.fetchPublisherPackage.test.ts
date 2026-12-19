@@ -1,4 +1,4 @@
-import { CgeApiClient } from '../CgeApiClient'
+import { CgeApiClient } from '../CgeApiClient.js'
 
 const ENDPOINT = 'https://publisher.example/ims/case/v1p1/CFPackages/fw-1'
 const PACKAGE = { CFDocument: { identifier: 'fw-1' }, CFItems: [] }

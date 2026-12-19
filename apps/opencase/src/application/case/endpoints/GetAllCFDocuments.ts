@@ -1,7 +1,7 @@
-import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
-import { type FileFrameworkStore, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { buildCFPackageURI } from '../services/packageUri'
+import { type CaseVersion, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
+import { type FileFrameworkStore, getOpenCaseArchived } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { buildCFPackageURI } from '../services/packageUri.js'
 
 export interface GetAllCFDocumentsQuery {
   tenantId?: TenantId  // Optional — when omitted, lists across ALL tenants (global catalog)
@@ -23,7 +23,7 @@ export class GetAllCFDocuments {
 
     // List endpoints return all frameworks irrespective of which CASE version path is used.
     // When tenantId is provided, scope to that tenant; otherwise list across all tenants.
-    let documents: Array<{ meta: import('../../../infrastructure/persistence/file/FileFrameworkStore').DocumentMetadata; caseVersion: CaseVersion }>
+    let documents: Array<{ meta: import('../../../infrastructure/persistence/file/FileFrameworkStore.js').DocumentMetadata; caseVersion: CaseVersion }>
     if (query.tenantId) {
       const v10 = this.store.getAllDocuments(query.tenantId, '1.0').map(d => ({ meta: d, caseVersion: '1.0' as CaseVersion }))
       const v11 = this.store.getAllDocuments(query.tenantId, '1.1').map(d => ({ meta: d, caseVersion: '1.1' as CaseVersion }))

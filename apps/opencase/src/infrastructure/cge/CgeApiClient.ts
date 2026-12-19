@@ -1,13 +1,13 @@
-import { logger } from '../logging/Logger'
-import type { CgeAuthClient } from './CgeAuthClient'
-import type { CgeCredentials, FileCgeCredentialsStore } from './FileCgeCredentialsStore'
+import { logger } from '../logging/Logger.js'
+import type { CgeAuthClient } from './CgeAuthClient.js'
+import type { CgeCredentials, FileCgeCredentialsStore } from './FileCgeCredentialsStore.js'
 import {
   buildFrameworkListQuery,
   extractCoalitionDataList,
   extractCoalitionPagination,
   matchFrameworkEntry,
   resolvePublisherUriFromCoalition
-} from './cgeCoalitionHelpers'
+} from './cgeCoalitionHelpers.js'
 
 export type ResolvedCoalitionFramework = {
   /** Registry row from coalition search (includes frameworkId + sourceUri). */

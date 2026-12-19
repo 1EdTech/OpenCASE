@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { tokenHasCaseOwner, tokenHasSystemAdmin } from './tokenScopes'
+import {
+  tokenHasCaseOwner,
+  tokenHasSystemAdmin,
+  scopesHaveCaseOwner,
+  scopesHaveSystemAdmin,
+  scopesForRoleLabel,
+} from './tokenScopes'
 
 function makeToken (payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url')
@@ -39,5 +45,16 @@ describe('tokenScopes', () => {
     expect(tokenHasCaseOwner(makeToken({
       resource_access: { 'tenant-system': { roles: ['case.admin'] } },
     }))).toBe(true)
+  })
+
+  it('gates admin UI from session membership scopes without a JWT', () => {
+    expect(scopesHaveCaseOwner(['case.read', 'case.write', 'case.owner', 'admin'])).toBe(true)
+    expect(scopesHaveCaseOwner(['case.read', 'case.write', 'author'])).toBe(false)
+    expect(scopesHaveSystemAdmin(['case.admin', 'system-admin'])).toBe(true)
+    expect(scopesHaveSystemAdmin(['case.owner', 'admin'])).toBe(false)
+    expect(scopesForRoleLabel('admin')).toEqual(['case.read', 'case.write', 'case.owner'])
+    expect(scopesForRoleLabel('owner,system-admin')).toEqual([
+      'case.read', 'case.write', 'case.owner', 'case.admin',
+    ])
   })
 })

@@ -1,5 +1,5 @@
-import { buildContainer } from './wiring/container';
-import { createServer } from './interfaces/http/server';
+import { buildContainer } from './wiring/container.js';
+import { createServer } from './interfaces/http/server.js';
 
 async function main() {
   const container = await buildContainer();

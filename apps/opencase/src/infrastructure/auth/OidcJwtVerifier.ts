@@ -1,19 +1,22 @@
-import jwt, { JwtPayload } from 'jsonwebtoken'
+import jwt, { type JwtPayload } from 'jsonwebtoken'
 import crypto from 'node:crypto'
 
 export interface OidcJwtVerifierConfig {
+  /** Issuer claim expected on access tokens (Better Auth baseURL + basePath). */
   issuerUrl: string
   /**
-   * Client-per-tenant convention: expected client_id/azp is `${clientIdPrefix}${tenantId}`
+   * Expected JWT `aud` — the CASE API resource identifier (RFC 8707).
+   * Example: https://opencase.example.com/ims/case
    */
-  clientIdPrefix: string
+  audience: string
   /**
    * JWKS cache TTL in milliseconds
    */
   jwksCacheTtlMs?: number
   /**
-   * Optional internal URL for fetching JWKS (e.g., when running behind a reverse proxy).
-   * If not provided, uses issuerUrl for JWKS fetching.
+   * Optional internal URL for fetching JWKS (e.g. when running behind a reverse proxy).
+   * If not provided, uses OIDC discovery from issuerUrl.
+   * Can be a full JWKS URL or a base that ends with `/jwks`.
    */
   jwksFetchUrl?: string
 }
@@ -54,7 +57,7 @@ export class OidcJwtVerifier {
 
     const payload = jwt.verify(token, publicKeyPem, {
       algorithms: ['RS256'],
-      issuer: this.cfg.issuerUrl
+      issuer: this.cfg.issuerUrl,
     }) as JwtPayload
 
     const tenantId = (payload as any).tenantId as string | undefined
@@ -62,22 +65,17 @@ export class OidcJwtVerifier {
       throw new Error('Missing tenantId claim')
     }
 
-    const expectedClientId = `${this.cfg.clientIdPrefix}${tenantId}`
-
     const aud = payload.aud
-    const azp = (payload as any).azp as string | undefined
+    const expected = this.cfg.audience
     const audOk =
       typeof aud === 'string'
-        ? aud === expectedClientId
+        ? aud === expected
         : Array.isArray(aud)
-          ? aud.includes(expectedClientId)
+          ? aud.includes(expected)
           : false
 
-    const azpOk = azp ? azp === expectedClientId : false
-
-    // Keycloak commonly sets azp=client_id; aud can be an array including "account"
-    if (!audOk && !azpOk) {
-      throw new Error(`Invalid audience/azp for tenant. Expected client_id '${expectedClientId}'`)
+    if (!audOk) {
+      throw new Error(`Invalid audience. Expected resource '${expected}'`)
     }
 
     return payload
@@ -86,13 +84,11 @@ export class OidcJwtVerifier {
   private async getPublicKeyForKid (kid: string): Promise<string> {
     const now = Date.now()
 
-    // Cache hit
     if (this.jwksCache && (now - this.jwksCache.fetchedAtMs) < this.jwksCacheTtlMs) {
       const key = this.jwksCache.keysByKid.get(kid)
       if (key) return key
     }
 
-    // Refresh JWKS and retry
     await this.refreshJwks()
     const key = this.jwksCache?.keysByKid.get(kid)
     if (!key) {
@@ -129,21 +125,25 @@ export class OidcJwtVerifier {
       return this.oidcConfigCache.jwksUri
     }
 
-    // If internal fetch URL is provided, construct JWKS URL directly
-    // (bypasses OIDC discovery which may return wrong URLs behind a proxy)
     if (this.cfg.jwksFetchUrl) {
-      const baseUrl = this.cfg.jwksFetchUrl.endsWith('/') ? this.cfg.jwksFetchUrl.slice(0, -1) : this.cfg.jwksFetchUrl
-      const jwksUri = `${baseUrl}/protocol/openid-connect/certs`
+      const baseUrl = this.cfg.jwksFetchUrl.endsWith('/')
+        ? this.cfg.jwksFetchUrl.slice(0, -1)
+        : this.cfg.jwksFetchUrl
+      const jwksUri = baseUrl.endsWith('/jwks') || baseUrl.endsWith('/certs')
+        ? baseUrl
+        : `${baseUrl}/jwks`
       this.oidcConfigCache = { jwksUri, fetchedAtMs: now }
       return jwksUri
     }
 
-    // Standard OIDC discovery flow
-    const url = new URL('.well-known/openid-configuration', this.cfg.issuerUrl.endsWith('/') ? this.cfg.issuerUrl : `${this.cfg.issuerUrl}/`)
+    const issuer = this.cfg.issuerUrl.endsWith('/') ? this.cfg.issuerUrl : `${this.cfg.issuerUrl}/`
+    const url = new URL('.well-known/openid-configuration', issuer)
     const res = await fetch(url.toString(), { method: 'GET', headers: { Accept: 'application/json' } })
     if (!res.ok) {
-      const body = await res.text().catch(() => '')
-      throw new Error(`Failed to fetch OIDC configuration: ${res.status} ${res.statusText}. ${body}`)
+      // Better Auth also publishes JWKS at /api/auth/jwks without full OIDC discovery
+      const fallback = `${this.cfg.issuerUrl.replace(/\/$/, '')}/jwks`
+      this.oidcConfigCache = { jwksUri: fallback, fetchedAtMs: now }
+      return fallback
     }
 
     const cfg = await res.json() as { jwks_uri?: string }
@@ -154,7 +154,6 @@ export class OidcJwtVerifier {
   }
 
   private jwkToPem (jwk: Jwk): string | null {
-    // Node can convert RSA JWK -> KeyObject -> PEM
     if (jwk.kty !== 'RSA' || !jwk.n || !jwk.e) return null
     try {
       const keyObject = crypto.createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' as any })
@@ -163,9 +162,4 @@ export class OidcJwtVerifier {
       return null
     }
   }
-
-  static computeTenantClientId (prefix: string, tenantId: string): string {
-    return `${prefix}${tenantId}`
-  }
 }
-

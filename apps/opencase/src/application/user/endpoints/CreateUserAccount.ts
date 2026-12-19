@@ -1,10 +1,10 @@
-import { UserAccountRepository } from '../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../ports/TenantMembershipRepository'
-import { PasswordHasher } from '../services/PasswordHasher'
-import { UserAccount } from '../../../domain/user/entities/UserAccount'
-import { TenantMembership } from '../../../domain/user/entities/TenantMembership'
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { UserAccountRepository } from '../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../ports/TenantMembershipRepository.js'
+import { PasswordHasher } from '../services/PasswordHasher.js'
+import { UserAccount } from '../../../domain/user/entities/UserAccount.js'
+import { TenantMembership } from '../../../domain/user/entities/TenantMembership.js'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 import { randomUUID } from 'crypto'
 
 export interface CreateUserAccountCommand {

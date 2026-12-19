@@ -1,10 +1,10 @@
-import type { CFPackageRepository } from '../ports/CFPackageRepository'
-import { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { CFPackage } from '../../../domain/case/entities/CFPackage'
-import { CFAssociation } from '../../../domain/case/entities/CFAssociation'
-import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { JsonSchemaValidator } from '../../../infrastructure/validation/JsonSchemaValidator'
-import { assertDocumentMutable } from '../services/assertDocumentMutable'
+import type { CFPackageRepository } from '../ports/CFPackageRepository.js'
+import { CaseVersion, TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { CFPackage } from '../../../domain/case/entities/CFPackage.js'
+import { CFAssociation } from '../../../domain/case/entities/CFAssociation.js'
+import type { FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { JsonSchemaValidator } from '../../../infrastructure/validation/JsonSchemaValidator.js'
+import { assertDocumentMutable } from '../services/assertDocumentMutable.js'
 
 export interface UpdateCFAssociationCommand {
   tenantId: TenantId

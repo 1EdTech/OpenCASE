@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { ImportCgeCachedFramework } from '../ImportCgeCachedFramework'
-import { ImportFramework } from '../../../case/endpoints/ImportFramework'
-import { CreateFramework } from '../../../case/endpoints/CreateFramework'
-import { GetCFPackage } from '../../../case/endpoints/GetCFPackage'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { FileCFPackageRepository } from '../../../../infrastructure/persistence/file/FileCFPackageRepository'
+import { ImportCgeCachedFramework } from '../ImportCgeCachedFramework.js'
+import { ImportFramework } from '../../../case/endpoints/ImportFramework.js'
+import { CreateFramework } from '../../../case/endpoints/CreateFramework.js'
+import { GetCFPackage } from '../../../case/endpoints/GetCFPackage.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { FileCFPackageRepository } from '../../../../infrastructure/persistence/file/FileCFPackageRepository.js'
 
 // A read-only CASE Global cache keeps the publisher's identifiers, so a refresh must
 // write a new version of the cached document rather than a second document with the same ids.

@@ -4,12 +4,12 @@ export type MemberRole = 'viewer' | 'author' | 'admin' | 'system-admin'
 export const TENANT_CASE_ROLES = ['case.read', 'case.write', 'case.owner', 'case.admin'] as const
 
 /**
- * Human-readable Keycloak client roles shown in the Admin Console and Members UI.
- * Each is a composite of its case.* scopes, and is the only role assigned to a user.
+ * Human-readable organization roles shown in the Members UI.
+ * Each maps to case.* scopes embedded in the access token.
  */
 export const TENANT_MEMBER_ROLES = ['viewer', 'author', 'admin', 'system-admin'] as const
 
-/** All Keycloak client roles managed by OpenCASE membership. */
+/** All membership-related role/scope names. */
 export const TENANT_MEMBERSHIP_ROLES = [
   ...TENANT_CASE_ROLES,
   ...TENANT_MEMBER_ROLES
@@ -31,8 +31,8 @@ export function scopesForMemberRole (role: MemberRole): string[] {
 }
 
 /**
- * Roles assigned on the Keycloak tenant client for a membership role: just the role itself.
- * Its composite puts the case.* scopes in the token.
+ * @deprecated Prefer assigning the member role string directly on the organization member.
+ * Kept for older tests and call sites during the Keycloak → Better Auth migration.
  */
 export function keycloakRolesForMemberRole (role: MemberRole): string[] {
   return [role]
@@ -53,6 +53,32 @@ export function memberRoleFromScopes (scopes: string[]): MemberRole | null {
 
 export function isMemberRole (value: unknown): value is MemberRole {
   return value === 'viewer' || value === 'author' || value === 'admin' || value === 'system-admin'
+}
+
+/**
+ * Better Auth's SSO plugin only treats organization roles `owner` and `admin` as
+ * allowed to register providers. Persist CASE `system-admin` as a comma-list that
+ * includes `owner` so SSO admin APIs accept the bootstrap user.
+ */
+export function toStoredOrgMemberRole (role: MemberRole): string {
+  if (role === 'system-admin') return 'owner,system-admin'
+  return role
+}
+
+/**
+ * Parse a Better Auth member.role value (possibly comma-separated) into the
+ * highest OpenCASE MemberRole.
+ */
+export function parseStoredOrgMemberRole (role: string | null | undefined): MemberRole | null {
+  if (!role) return null
+  if (isMemberRole(role)) return role
+  const parts = role.split(',').map((p) => p.trim()).filter(Boolean)
+  for (const candidate of ['system-admin', 'admin', 'author', 'viewer'] as const) {
+    if (parts.includes(candidate)) return candidate
+  }
+  // Bare Better Auth owner → treat as tenant admin for CASE scopes.
+  if (parts.includes('owner')) return 'admin'
+  return null
 }
 
 export function isManagedMembershipRole (name: string): boolean {

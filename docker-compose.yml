@@ -22,149 +22,72 @@ services:
       - "traefik.enable=false"
 
   # =============================================================================
-  # Keycloak - OIDC Identity Provider
-  # =============================================================================
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0.7
-    environment:
-      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
-      - KEYCLOAK_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
-      - KC_HTTP_ENABLED=true
-      - KC_HEALTH_ENABLED=true
-      - KC_METRICS_ENABLED=true
-      # Hostname configuration - full public URL (scheme + host + optional port)
-      # Required so login form actions match the browser URL when TLS is terminated
-      # upstream of Traefik (e.g. ngrok https → local http :3000).
-      - KC_HOSTNAME=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
-      - KC_HOSTNAME_STRICT=false
-      # Proxy settings for running behind Traefik
-      - KC_PROXY_HEADERS=xforwarded
-      - KC_HTTP_RELATIVE_PATH=/
-      # Turns off the JVM code behind CVE-2026-114938 (Java4Shell).
-      - JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics
-    command: ["start-dev", "--http-port=8080"]
-    # OpenCASE sets up the realm when it starts, so it waits until Keycloak is ready.
-    healthcheck:
-      test:
-        - CMD
-        - bash
-        - -ec
-        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3; grep -q '200 OK' <&3"
-      interval: 15s
-      timeout: 5s
-      retries: 20
-      start_period: 60s
-    volumes:
-      # Persist Keycloak data (H2 database, realm config)
-      - keycloak_data:/opt/keycloak/data
-      # Mount custom OpenCASE login theme
-      - ./keycloak/themes/opencase:/opt/keycloak/themes/opencase
-    networks:
-      - opencasenet
-    labels:
-      - "traefik.enable=true"
-      - "traefik.constraint-label=opencase_opencasenet"
-      # Route /realms/* to Keycloak (OIDC endpoints)
-      - "traefik.http.routers.keycloak-realms.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/realms`)"
-      - "traefik.http.routers.keycloak-realms.entrypoints=web"
-      - "traefik.http.routers.keycloak-realms.priority=100"
-      - "traefik.http.routers.keycloak-realms.service=keycloak"
-      # Route /admin/* to Keycloak (Admin console)
-      - "traefik.http.routers.keycloak-admin.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/admin`)"
-      - "traefik.http.routers.keycloak-admin.entrypoints=web"
-      - "traefik.http.routers.keycloak-admin.priority=100"
-      - "traefik.http.routers.keycloak-admin.service=keycloak"
-      # Route /resources/* to Keycloak (static assets)
-      - "traefik.http.routers.keycloak-resources.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/resources`)"
-      - "traefik.http.routers.keycloak-resources.entrypoints=web"
-      - "traefik.http.routers.keycloak-resources.priority=100"
-      - "traefik.http.routers.keycloak-resources.service=keycloak"
-      # Route /js/* to Keycloak (JavaScript assets)
-      - "traefik.http.routers.keycloak-js.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/js`)"
-      - "traefik.http.routers.keycloak-js.entrypoints=web"
-      - "traefik.http.routers.keycloak-js.priority=100"
-      - "traefik.http.routers.keycloak-js.service=keycloak"
-      # Route /robots.txt to Keycloak
-      - "traefik.http.routers.keycloak-robots.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && Path(`/robots.txt`)"
-      - "traefik.http.routers.keycloak-robots.entrypoints=web"
-      - "traefik.http.routers.keycloak-robots.priority=100"
-      - "traefik.http.routers.keycloak-robots.service=keycloak"
-      # Service definition
-      - "traefik.http.services.keycloak.loadbalancer.server.port=8080"
-
-  # =============================================================================
-  # OpenCASE - CASE API Backend
+  # OpenCASE - CASE API Backend (+ Better Auth)
   # =============================================================================
   opencase:
     build: ./apps/opencase
     environment:
       - CASE_DATA_DIR=${CASE_DATA_DIR:-/app/data}
       - PORT=8080
-      # Keycloak / OIDC configuration
-      # External issuer URL — constructed from base variables (scheme://host:port/realms/realm)
-      - OIDC_ISSUER_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/realms/${KEYCLOAK_REALM:-opencase}
-      # Internal URL for fetching JWKS (Docker network access to Keycloak)
-      - OIDC_JWKS_FETCH_URL=http://keycloak:8080/realms/${KEYCLOAK_REALM:-opencase}
-      - OIDC_CLIENT_ID_PREFIX=${OIDC_CLIENT_ID_PREFIX:-tenant-}
-      # Keycloak Admin API (internal Docker network)
-      - KEYCLOAK_BASE_URL=http://keycloak:8080
-      - KEYCLOAK_REALM=${KEYCLOAK_REALM:-opencase}
-      - KEYCLOAK_ADMIN_REALM=${KEYCLOAK_ADMIN_REALM:-master}
-      - KEYCLOAK_ADMIN_CLIENT_ID=${KEYCLOAK_ADMIN_CLIENT_ID:-admin-cli}
-      - KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN_USERNAME:-admin}
-      - KEYCLOAK_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
-      # SPA redirect URIs — constructed from base variables
-      - KEYCLOAK_SPA_REDIRECT_URIS=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/*
-      - KEYCLOAK_SPA_WEB_ORIGINS=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
+      # Public URL (scheme://host[:port]) — Better Auth baseURL + JWT audience derivation
+      - PUBLIC_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
+      - OPENCASE_SCHEME=${OPENCASE_SCHEME:-http}
+      - OPENCASE_HOSTNAME=${OPENCASE_HOSTNAME:-localhost}
+      - OPENCASE_PORT_SUFFIX=${OPENCASE_PORT_SUFFIX-:3000}
+      # Better Auth
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-dev-only-admin-opencase-auth-secret-32c}
+      - AUTH_DATABASE_PATH=${AUTH_DATABASE_PATH:-/app/data/auth.sqlite}
+      - AUTH_CASE_RESOURCE=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/ims/case
+      - OIDC_ISSUER_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/api/auth
+      - AUTH_TRUSTED_ORIGINS=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
       # Bootstrap system admin
-      - KEYCLOAK_BOOTSTRAP_SYSTEM_ADMIN=${KEYCLOAK_BOOTSTRAP_SYSTEM_ADMIN:-true}
-      - KEYCLOAK_SYSTEM_ADMIN_EMAIL=${KEYCLOAK_SYSTEM_ADMIN_EMAIL:-system-admin@local}
-      - KEYCLOAK_SYSTEM_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
-      # SMTP for Keycloak email delivery (forgot password, etc.); none when empty. Dev mode uses Mailpit.
+      - AUTH_BOOTSTRAP_SYSTEM_ADMIN=${AUTH_BOOTSTRAP_SYSTEM_ADMIN:-true}
+      - AUTH_SYSTEM_ADMIN_EMAIL=${AUTH_SYSTEM_ADMIN_EMAIL:-system-admin@example.com}
+      - AUTH_SYSTEM_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
+      # SMTP for password-reset emails; none when empty. Dev mode uses Mailpit.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-25}
       - SMTP_FROM=noreply@${OPENCASE_HOSTNAME:-opencase.local}
-      - KEYCLOAK_SSL_REQUIRED=${KEYCLOAK_SSL_REQUIRED:-none}
       # The tenant ensure-self assigns the default role in (defaults to system when empty)
       - DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
       # SSO org claim + CASE Global
       - SSO_ORG_CLAIM=${SSO_ORG_CLAIM:-org_id}
       - CGE_TOKEN_URL=${CGE_TOKEN_URL:-}
       - CGE_API_BASE_URL=${CGE_API_BASE_URL:-}
-      - CGE_CREDENTIALS_ENCRYPTION_KEY=${CGE_CREDENTIALS_ENCRYPTION_KEY:-}
+      # Required to encrypt CASE Global client secrets at rest (local default for compose).
+      - CGE_CREDENTIALS_ENCRYPTION_KEY=${CGE_CREDENTIALS_ENCRYPTION_KEY:-dev-only-cge-credentials-encryption-key}
     restart: on-failure
     volumes:
       - ./apps/opencase/data:/app/data
     networks:
       - opencasenet
-    depends_on:
-      keycloak:
-        condition: service_healthy
     labels:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"
+      # Host matches configured name plus local loopback (avoids Traefik 404 when
+      # browsing http://127.0.0.1:3000 or when Host header differs slightly).
+      - "traefik.http.routers.opencase-auth.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/api/auth`)"
+      - "traefik.http.routers.opencase-auth.entrypoints=web"
+      - "traefik.http.routers.opencase-auth.priority=100"
+      - "traefik.http.routers.opencase-auth.service=opencase"
       # Route /ims/* to OpenCASE (CASE API)
-      - "traefik.http.routers.opencase-ims.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/ims`)"
+      - "traefik.http.routers.opencase-ims.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/ims`)"
       - "traefik.http.routers.opencase-ims.entrypoints=web"
       - "traefik.http.routers.opencase-ims.priority=100"
       - "traefik.http.routers.opencase-ims.service=opencase"
       # Route /management/* to OpenCASE
-      - "traefik.http.routers.opencase-management.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/management`)"
+      - "traefik.http.routers.opencase-management.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/management`)"
       - "traefik.http.routers.opencase-management.entrypoints=web"
       - "traefik.http.routers.opencase-management.priority=100"
       - "traefik.http.routers.opencase-management.service=opencase"
-      # Route /oauth/* to OpenCASE
-      - "traefik.http.routers.opencase-oauth.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/oauth`)"
-      - "traefik.http.routers.opencase-oauth.entrypoints=web"
-      - "traefik.http.routers.opencase-oauth.priority=100"
-      - "traefik.http.routers.opencase-oauth.service=opencase"
       # Route /health to OpenCASE
-      - "traefik.http.routers.opencase-health.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && Path(`/health`)"
+      - "traefik.http.routers.opencase-health.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && Path(`/health`)"
       - "traefik.http.routers.opencase-health.entrypoints=web"
       - "traefik.http.routers.opencase-health.priority=100"
       - "traefik.http.routers.opencase-health.service=opencase"
-      # Route /.well-known/* to OpenCASE (OAuth discovery)
-      - "traefik.http.routers.opencase-wellknown.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/.well-known`)"
+      # Route /.well-known/* to OpenCASE (OAuth discovery, if published)
+      - "traefik.http.routers.opencase-wellknown.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/.well-known`)"
       - "traefik.http.routers.opencase-wellknown.entrypoints=web"
       - "traefik.http.routers.opencase-wellknown.priority=100"
       - "traefik.http.routers.opencase-wellknown.service=opencase"
@@ -181,8 +104,6 @@ services:
     environment:
       # The editor's settings (see apps/editor/docker/runtime-config.sh). URLs are built from base variables (scheme://host:port)
       - OPENCASE_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
-      - OPENCASE_OIDC_AUTHORITY=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/realms/${KEYCLOAK_REALM:-opencase}
-      - OPENCASE_OIDC_CLIENT_ID_PREFIX=${OIDC_CLIENT_ID_PREFIX:-tenant-}
       # The tenant users sign in to (defaults to system when empty)
       - OPENCASE_DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
     networks:
@@ -193,7 +114,7 @@ services:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"
       # Catch-all route for editor (lowest priority)
-      - "traefik.http.routers.editor.rule=Host(`${OPENCASE_HOSTNAME:-localhost}`) && PathPrefix(`/`)"
+      - "traefik.http.routers.editor.rule=(Host(`${OPENCASE_HOSTNAME:-localhost}`) || Host(`localhost`) || Host(`127.0.0.1`)) && PathPrefix(`/`)"
       - "traefik.http.routers.editor.entrypoints=web"
       - "traefik.http.routers.editor.priority=1"
       - "traefik.http.routers.editor.service=editor"
@@ -202,10 +123,11 @@ services:
 
 networks:
   opencasenet:
+    # A fixed name, which traefik/*.yml uses, so that any project (folder) name works.
+    name: opencase_opencasenet
     driver: bridge
 
 volumes:
-  keycloak_data:
   letsencrypt_data:
   # OpenCASE data uses bind mount: ./apps/opencase/data:/app/data
-  # This keeps framework files visible on host for easy inspection/backup
+  # This keeps framework files and auth.sqlite visible on host for easy inspection/backup

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFItemAssociationsControllerV1p1 } from '../CFItemAssociationsController'
-import { GetCFItemAssociations } from '../../../../../../application/case/endpoints/GetCFItemAssociations'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFItemAssociationsControllerV1p1 } from '../CFItemAssociationsController.js'
+import { GetCFItemAssociations } from '../../../../../../application/case/endpoints/GetCFItemAssociations.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFItemAssociationsControllerV1p1', () => {
   let controller: CFItemAssociationsControllerV1p1

@@ -1,4 +1,4 @@
-import { FileFrameworkStore } from '../FileFrameworkStore'
+import { FileFrameworkStore } from '../FileFrameworkStore.js'
 
 describe('FileFrameworkStore — seed definitions are a permanent baseline', () => {
   const tenantId = 'test-tenant'

@@ -1,12 +1,12 @@
-import { type CFPackageRepository } from '../../../application/case/ports/CFPackageRepository'
-import { CFPackage } from '../../../domain/case/entities/CFPackage'
-import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { type FileFrameworkStore } from './FileFrameworkStore'
-import { CFDocument } from '../../../domain/case/entities/CFDocument'
-import { CFItem } from '../../../domain/case/entities/CFItem'
-import { CFAssociation } from '../../../domain/case/entities/CFAssociation'
-import { CFRubric } from '../../../domain/case/entities/CFRubric'
-import { logger } from '../../logging/Logger'
+import { type CFPackageRepository } from '../../../application/case/ports/CFPackageRepository.js'
+import { CFPackage } from '../../../domain/case/entities/CFPackage.js'
+import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { type FileFrameworkStore } from './FileFrameworkStore.js'
+import { CFDocument } from '../../../domain/case/entities/CFDocument.js'
+import { CFItem } from '../../../domain/case/entities/CFItem.js'
+import { CFAssociation } from '../../../domain/case/entities/CFAssociation.js'
+import { CFRubric } from '../../../domain/case/entities/CFRubric.js'
+import { logger } from '../../logging/Logger.js'
 
 export class FileCFPackageRepository implements CFPackageRepository {
   constructor (private readonly store: FileFrameworkStore) {}

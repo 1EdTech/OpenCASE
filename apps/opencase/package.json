@@ -6,20 +6,24 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "dev": "ts-node-dev --respawn src/main.ts",
+    "dev": "tsx watch src/main.ts",
     "lint": "eslint .",
     "test": "jest",
     "test:watch": "jest --watch",
-    "import-framework": "ts-node src/application/cli/import-framework.ts",
+    "import-framework": "tsx src/application/cli/import-framework.ts",
     "export:case-assets": "node scripts/export-case-assets.mjs"
   },
   "author": "",
   "license": "Apache-2.0",
   "dependencies": {
+    "@better-auth/oauth-provider": "^1.7.30",
+    "@better-auth/sso": "^1.7.30",
     "@types/cors": "^2.8.19",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "bcrypt": "^6.0.0",
+    "better-auth": "^1.7.30",
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.5",
     "express": "^5.2.0",
     "jsonwebtoken": "^9.0.2",
@@ -27,21 +31,25 @@
     "swagger-jsdoc": "^6.2.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.2",
     "@types/bcrypt": "^5.0.2",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^5.0.5",
     "@types/jest": "^29.5.14",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.10.1",
-    "@eslint/js": "^9.39.2",
+    "@types/swagger-jsdoc": "^6.0.4",
     "@typescript-eslint/eslint-plugin": "^8.54.0",
     "@typescript-eslint/parser": "^8.54.0",
     "eslint": "^9.39.2",
     "globals": "^15.14.0",
-    "typescript-eslint": "^8.54.0",
     "jest": "^30.2.0",
     "ts-jest": "^29.4.6",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.9.3"
-  }
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.54.0"
+  },
+  "type": "module"
 }

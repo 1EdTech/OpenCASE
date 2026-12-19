@@ -6,14 +6,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Serves the editor's settings as the production image writes them (docker/runtime-config.sh), from the
-// same four variables, in the environment or a .env file. Only these settings reach the browser.
+// same variables, in the environment or a .env file. Only these settings reach the browser.
 function runtimeConfig(): Plugin {
   const serve = (server: ViteDevServer | PreviewServer) => {
     const env = loadEnv(server.config.mode, process.cwd(), 'OPENCASE_')
     const config = {
       opencaseBaseUrl: env.OPENCASE_BASE_URL || 'http://localhost:8080',
-      oidcAuthority: env.OPENCASE_OIDC_AUTHORITY || 'http://localhost:8081/realms/opencase',
-      oidcClientIdPrefix: env.OPENCASE_OIDC_CLIENT_ID_PREFIX || 'tenant-',
+      authBasePath: env.OPENCASE_AUTH_BASE_PATH || '/api/auth',
       defaultTenantId: env.OPENCASE_DEFAULT_TENANT_ID || 'system',
     }
     server.middlewares.use('/runtime-config.js', (_req, res) => {

@@ -1,6 +1,6 @@
-import { GetCFItemType } from '../GetCFItemType'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { GetCFItemType } from '../GetCFItemType.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('GetCFItemType', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

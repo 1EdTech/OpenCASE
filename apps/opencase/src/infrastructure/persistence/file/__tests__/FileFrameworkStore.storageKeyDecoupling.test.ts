@@ -1,4 +1,4 @@
-import { FileFrameworkStore } from '../FileFrameworkStore'
+import { FileFrameworkStore } from '../FileFrameworkStore.js'
 
 describe('FileFrameworkStore — storage key independent of identifier', () => {
   const tenantId = 'test-tenant'

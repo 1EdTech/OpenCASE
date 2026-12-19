@@ -1,4 +1,4 @@
-import { BcryptPasswordHasher } from '../PasswordHasher'
+import { BcryptPasswordHasher } from '../PasswordHasher.js'
 
 // Mock bcrypt
 jest.mock('bcrypt', () => ({

@@ -1,8 +1,8 @@
 import { Request, Response } from 'express'
-import { UpdateCFAssociation } from '../../../../application/case/endpoints/UpdateCFAssociation'
-import { DeleteCFAssociation } from '../../../../application/case/endpoints/DeleteCFAssociation'
-import { getParam } from '../../utils/expressParams'
-import { getCaseVersion } from '../../utils/caseVersion'
+import { UpdateCFAssociation } from '../../../../application/case/endpoints/UpdateCFAssociation.js'
+import { DeleteCFAssociation } from '../../../../application/case/endpoints/DeleteCFAssociation.js'
+import { getParam } from '../../utils/expressParams.js'
+import { getCaseVersion } from '../../utils/caseVersion.js'
 
 export class CFAssociationsManagementController {
   constructor (

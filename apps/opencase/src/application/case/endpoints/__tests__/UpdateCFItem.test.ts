@@ -1,9 +1,9 @@
-import { UpdateCFItem } from '../UpdateCFItem'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFItem } from '../../../../domain/case/entities/CFItem'
+import { UpdateCFItem } from '../UpdateCFItem.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFItem } from '../../../../domain/case/entities/CFItem.js'
 
 describe('UpdateCFItem', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

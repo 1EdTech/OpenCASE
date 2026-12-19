@@ -1,8 +1,8 @@
-import { type CFPackageRepository } from '../ports/CFPackageRepository'
-import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
-import { type FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore'
-import { buildCFPackageURI, getOpenCaseExtension } from '../services/packageUri'
+import { type CFPackageRepository } from '../ports/CFPackageRepository.js'
+import { type CaseVersion, type SourcedId, type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
+import { type FileFrameworkStore } from '../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { buildCFPackageURI, getOpenCaseExtension } from '../services/packageUri.js'
 
 export interface GetCFDocumentQuery {
   tenantId: TenantId

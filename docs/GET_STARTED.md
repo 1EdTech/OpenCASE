@@ -40,12 +40,10 @@ The script prints the password of the system admin account:
 
 | Field | Value |
 |-------|-------|
-| Email | `system-admin@local` |
+| Email | `system-admin@example.com` |
 | Password | `ADMIN_PASSWORD` in `opencase/.env` |
 
 Sign in at your domain to start creating frameworks.
-
-To access the Keycloak admin console (`https://YOUR_DOMAIN/admin/`), use username `admin` with the same password.
 
 ---
 
@@ -84,9 +82,9 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data is stored on the host filesystem under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
+Framework data and Better Auth's database (`auth.sqlite`: users, sessions, API keys) are stored on the host under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
 
-Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes. `docker compose down -v` deletes them.
+TLS certificates are stored in a Docker named volume. `docker compose down -v` deletes it.
 
 ---
 
@@ -100,7 +98,7 @@ cd OpenCASE
 cp docs/env.example .env
 ```
 
-In `.env`, set `OPENCASE_HOSTNAME` (your domain), `ADMIN_PASSWORD` (a strong password) and `ACME_EMAIL` (for Let's Encrypt). The file defaults to HTTPS mode; its comments describe HTTP-only mode for `localhost`. Then start it with `docker compose up -d --build`. The first run builds the images, so it takes a few minutes.
+In `.env`, set `OPENCASE_HOSTNAME` (your domain), `ADMIN_PASSWORD` (a strong password), `ACME_EMAIL` (for Let's Encrypt), and `BETTER_AUTH_SECRET` and `CGE_CREDENTIALS_ENCRYPTION_KEY` (each the output of `openssl rand -hex 32`). The file defaults to HTTPS mode; its comments describe HTTP-only mode for `localhost`. Then start it with `docker compose up -d --build`. The first run builds the images, so it takes a few minutes.
 
 ---
 
@@ -108,13 +106,9 @@ In `.env`, set `OPENCASE_HOSTNAME` (your domain), `ADMIN_PASSWORD` (a strong pas
 
 **TLS certificate errors** — Verify your domain's DNS A record points to the server (`dig +short YOUR_DOMAIN`), ports 80 and 443 are open, and `ACME_EMAIL` is set in `.env`. Check `docker compose logs -f traefik` for details.
 
-**Keycloak slow to start** — Normal on first boot while it initialises its database. Subsequent starts are faster.
-
 **Connection refused** — Check that ports 80/443 are open in your firewall and all containers are running (`docker compose ps`).
 
 **Authentication errors after changing hostname** — Verify `OPENCASE_HOSTNAME` in `.env` matches your domain, then restart with `docker compose down && docker compose up -d`.
-
-**"Docker already has data of a Compose project"** — An earlier OpenCASE in a folder with the same name left Keycloak data, which keeps its own admin password. Install in a folder with another name (`OPENCASE_DIR=$PWD/opencase2`), or remove the volumes the message lists.
 
 ---
 

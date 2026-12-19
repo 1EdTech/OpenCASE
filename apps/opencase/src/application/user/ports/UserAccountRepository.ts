@@ -1,4 +1,4 @@
-import { type UserAccount, type UserAccountId, type Email } from '../../../domain/user/entities/UserAccount'
+import { type UserAccount, type UserAccountId, type Email } from '../../../domain/user/entities/UserAccount.js'
 
 export interface UserAccountRepository {
   findById(id: UserAccountId): Promise<UserAccount | null>

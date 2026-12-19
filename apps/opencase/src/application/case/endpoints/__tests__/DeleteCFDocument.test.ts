@@ -1,10 +1,10 @@
-import { DeleteCFDocument } from '../DeleteCFDocument'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFItem } from '../../../../domain/case/entities/CFItem'
-import { CFAssociation } from '../../../../domain/case/entities/CFAssociation'
+import { DeleteCFDocument } from '../DeleteCFDocument.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFItem } from '../../../../domain/case/entities/CFItem.js'
+import { CFAssociation } from '../../../../domain/case/entities/CFAssociation.js'
 import fs from 'node:fs/promises'
 
 jest.mock('node:fs/promises')

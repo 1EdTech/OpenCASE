@@ -30,9 +30,19 @@ This enables:
 - **Editor**: Vite HMR — edit `apps/editor/src/*` for instant reload
 - **OpenCASE**: ts-node-dev — edit `apps/opencase/src/*` for auto-restart
 
+Both OpenCASE Dockerfiles (`Dockerfile` and `Dockerfile.dev`) install Alpine packages `python3`, `make`, and `g++` so native modules (`better-sqlite3`, `bcrypt`) can compile during `npm install`.
+
 First time or after changing dependencies:
 ```bash
 docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+The Editor keeps `node_modules` in the Docker volume `editor_node_modules`. Dev containers run `npm install` on start so new packages (e.g. `better-auth`) land in that volume. If Vite still cannot resolve a dependency after a pull, reset the volume once:
+
+```bash
+docker compose down
+docker volume rm opencase_editor_node_modules
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
 ## Production Mode
@@ -52,8 +62,7 @@ docker-compose up --build
 | Traefik | 3000 | Reverse proxy (main entry point) |
 | Traefik Dashboard | 8080 | Traefik admin UI |
 | Editor | 5173 | React frontend (nginx; the Vite dev server in dev mode) |
-| OpenCASE | 8080 | CASE API backend |
-| Keycloak | 8080 | OIDC identity provider |
+| OpenCASE | 8080 | CASE API backend + Better Auth (`/api/auth`) |
 | Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP), in dev mode |
 
 ## URLs
@@ -62,17 +71,20 @@ docker-compose up --build
 |-----|------|
 | http://localhost:3000 | Editor UI |
 | http://localhost:3000/ims/case/v1p1/CFDocuments | CASE API |
+| http://localhost:3000/api/auth | Better Auth (sessions, OAuth token, JWKS) |
 | http://localhost:3000/health | API health check |
-| http://localhost:3000/admin/ | Keycloak Admin Console |
 | http://localhost:8080 | Traefik Dashboard |
 | http://localhost:8025 | Mailpit UI (dev emails), in dev mode |
 
 ## Default Credentials
 
-| Service | Username | Password |
-|---------|----------|----------|
-| Keycloak Admin | admin | admin |
-| System Admin | system-admin@local | admin |
+| Service | Username / Email | Password |
+|---------|------------------|----------|
+| System Admin | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@example.com`) | `ADMIN_PASSWORD` (default `admin`) |
+
+Browser password managers may warn that `admin` appears in breach lists; that warning is unrelated to OpenCASE auth. After email/password sign-in the app should leave `#/login` automatically once the session is established.
+
+Identity is handled in-process by **Better Auth** (SQLite at `data/auth.sqlite`). There is no separate identity console.
 
 ---
 
@@ -85,15 +97,15 @@ All transactional emails (password resets, etc.) are captured by [Mailpit](https
 - **Web UI**: http://localhost:8025 — view all captured emails
 - **SMTP**: `mailpit:1025` (internal Docker network)
 
-Mailpit starts in dev mode (`docker-compose.dev.yml`). The OpenCASE backend configures Keycloak's SMTP settings to point at Mailpit on startup.
+Mailpit starts in dev mode (`docker-compose.dev.yml`). OpenCASE sends password-reset mail through SMTP (`SMTP_HOST` / `SMTP_PORT`); in dev mode that points at Mailpit.
 
 ### Forgot Password
 
-Click **"Forgot password?"** on the login screen. This redirects to Keycloak's reset-credentials page, which sends a password reset email. In development, the email is captured by Mailpit — open http://localhost:8025 to find the reset link.
+Click **"Forgot password?"** on the login screen. Better Auth sends a password reset email. In development, the email is captured by Mailpit — open http://localhost:8025 to find the reset link.
 
 ### Change Password
 
-Authenticated users can change their password via the user menu (available on both the home screen and the editor). Clicking **"Change password"** opens the Keycloak account console in a new tab.
+Authenticated users can change their password via the user menu (home screen and editor). **"Change password"** opens an in-app dialog (Better Auth session); it is hidden for federated SSO-only accounts.
 
 ---
 
@@ -106,10 +118,8 @@ Traefik routes requests based on path:
 | `/` | editor | React SPA (catch-all, lowest priority) |
 | `/ims/*` | opencase | CASE Provider API (read) |
 | `/management/*` | opencase | Management API (write) |
+| `/api/auth/*` | opencase | Better Auth (login, session, OAuth, SSO callbacks) |
 | `/health` | opencase | Health check |
-| `/realms/*` | keycloak | OIDC authentication |
-| `/admin/*` | keycloak | Keycloak admin console |
-| `/resources/*` | keycloak | Keycloak static assets |
 
 ---
 
@@ -121,7 +131,23 @@ See `docs/env.example` for available environment variables. Copy it to `.env` to
 cp docs/env.example .env
 ```
 
-The `.env` file is the single source of truth — `docker-compose.yml` reads all configurable values from it.
+The template defaults to HTTP on port 3000 (`TRAEFIK_CONFIG=traefik/traefik-http.yml`). The `.env` file is the single source of truth — `docker-compose.yml` reads all configurable values from it.
+
+If you already have a `.env` from an older checkout that still has the **HTTPS** block active, Traefik will not listen on `:3000` and `http://localhost:3000` will fail. Switch to the HTTP block (or delete `.env` and recopy the template), then recreate:
+
+```bash
+docker compose down
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+### Traefik "404 page not found"
+
+That response means Traefik has no matching router (not an Editor SPA miss). Check:
+
+1. `.env` uses the HTTP block and `OPENCASE_HOSTNAME=localhost` (or browse the hostname you set).
+2. `docker compose ps` shows `traefik`, `editor`, and `opencase` running.
+3. Traefik dashboard at http://localhost:8080 lists the `editor` and `opencase-*` routers.
+4. Compose project network is `opencase_opencasenet` (`docker compose` project name is pinned to `opencase` in `docker-compose.yml`).
 
 ---
 
@@ -158,7 +184,6 @@ docker-compose logs -f
 # Specific service
 docker-compose logs -f editor
 docker-compose logs -f opencase
-docker-compose logs -f keycloak
 ```
 
 ### Rebuilding

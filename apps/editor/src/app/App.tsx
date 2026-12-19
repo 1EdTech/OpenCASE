@@ -189,6 +189,15 @@ function AppInner() {
     setRoute('login')
   }, [authStatus, route])
 
+  // Email/password sign-in authenticates in-place (no OAuth redirect). Leave #/login
+  // once the session is established — otherwise LoginScreen stays mounted forever.
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return
+    if (route !== 'login' && !globalThis.location?.hash?.startsWith('#/login')) return
+    globalThis.history?.replaceState(null, '', '/#/')
+    setRoute('app')
+  }, [authStatus, route])
+
   // First login: give the user the default role (idempotent) and refresh their token if it did.
   // Nothing loads server data until this is done: a request with the token from before the
   // role was given gets 403.

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
-import { GetAllCFDocuments } from '../../../../../application/case/endpoints/GetAllCFDocuments'
-import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter'
-import { absolutizeCaseUris, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, setPaginationHeaders, stripOpenCaseExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils'
+import { GetAllCFDocuments } from '../../../../../application/case/endpoints/GetAllCFDocuments.js'
+import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter.js'
+import { absolutizeCaseUris, getBaseUrl, parseCaseQueryParams, setEtagAndHandleNotModified, setPaginationHeaders, stripOpenCaseExtensions, wantsOpenCaseExtensions } from '../utils/httpUtils.js'
 
 export class GetAllCFDocumentsControllerV1p1 {
   constructor (private readonly getAllCFDocuments: GetAllCFDocuments) {}

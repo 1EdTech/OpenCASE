@@ -1,4 +1,4 @@
-import { CaseVersion } from './Identifiers'
+import { CaseVersion } from './Identifiers.js'
 
 /**
  * Link Data structure as defined in CASE v1p1 specification

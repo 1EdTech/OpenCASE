@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { TenantMembershipRepository } from '../../application/user/ports/TenantMembershipRepository'
-import { TenantMembership } from '../../domain/user/entities/TenantMembership'
-import { type UserAccountId } from '../../domain/user/entities/UserAccount'
-import { type TenantId } from '../../domain/case/value-objects/Identifiers'
-import { logger } from '../logging/Logger'
+import { TenantMembershipRepository } from '../../application/user/ports/TenantMembershipRepository.js'
+import { TenantMembership } from '../../domain/user/entities/TenantMembership.js'
+import { type UserAccountId } from '../../domain/user/entities/UserAccount.js'
+import { type TenantId } from '../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../logging/Logger.js'
 
 export interface FileTenantMembershipRepositoryConfig {
   membershipsFile: string

@@ -1,5 +1,5 @@
-import { CFRubric } from '../CFRubric';
-import { CaseVersion, TenantId } from '../../value-objects/Identifiers';
+import { CFRubric } from '../CFRubric.js';
+import { CaseVersion, TenantId } from '../../value-objects/Identifiers.js';
 
 describe('CFRubric', () => {
   const tenantId: TenantId = 'test-tenant';

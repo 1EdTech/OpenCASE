@@ -51,7 +51,7 @@ export default function ApiKeysDialog({
   onClose: () => void
   api: CaseApiClient
   tenantId: string
-  /** Keycloak token endpoint URL shown as a usage hint. */
+  /** OAuth2 token endpoint URL shown as a usage hint. */
   tokenEndpoint: string
 }>) {
   // ── State ────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
-import type { CaseVersion, SourcedId } from '../../../domain/case/value-objects/Identifiers'
-import type { LinkData } from '../../../domain/case/value-objects/LinkData'
+import type { CaseVersion, SourcedId } from '../../../domain/case/value-objects/Identifiers.js'
+import type { LinkData } from '../../../domain/case/value-objects/LinkData.js'
 
 /**
  * Derive the CFPackageURI returned on a CFDocument by getCFDocument/getCFDocuments.

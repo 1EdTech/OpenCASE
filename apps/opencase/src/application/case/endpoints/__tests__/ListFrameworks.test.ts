@@ -1,6 +1,6 @@
-import { ListFrameworks } from '../ListFrameworks'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
+import { ListFrameworks } from '../ListFrameworks.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
 
 describe('ListFrameworks', () => {
   let mockStore: jest.Mocked<FileFrameworkStore>

@@ -1,7 +1,7 @@
-import { UserAccountRepository } from '../ports/UserAccountRepository'
-import { PasswordHasher } from '../services/PasswordHasher'
-import { type UserAccountId } from '../../../domain/user/entities/UserAccount'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { UserAccountRepository } from '../ports/UserAccountRepository.js'
+import { PasswordHasher } from '../services/PasswordHasher.js'
+import { type UserAccountId } from '../../../domain/user/entities/UserAccount.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface UpdateUserAccountCommand {
   accountId: UserAccountId

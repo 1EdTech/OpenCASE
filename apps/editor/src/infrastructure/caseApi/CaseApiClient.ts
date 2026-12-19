@@ -446,17 +446,79 @@ export class CaseApiClient {
    * Uses the management endpoint: DELETE /management/tenants/{tenantId}/api-keys/{keyId}
    * Requires `case.owner` scope.
    *
-   * @param params.keyId - The Keycloak internal UUID of the API key client
+   * @param params.keyId - The OAuth client id of the API key
    */
   async deleteApiKey(params: { tenantId: string; keyId: string }): Promise<void> {
     const url = `/management/tenants/${encodeURIComponent(params.tenantId)}/api-keys/${encodeURIComponent(params.keyId)}`
     await this._http.delete(url)
   }
 
+  // ── SSO provider management ────────────────────────────────────
+
+  /**
+   * List upstream SSO providers registered for a tenant.
+   * Requires `case.owner` (or `case.admin`).
+   */
+  async listSsoProviders(params: { tenantId: string }): Promise<SsoProviderSummary[]> {
+    const url = `/management/tenants/${encodeURIComponent(params.tenantId)}/sso`
+    const res = (await this._http.get(url)) as unknown
+    if (res && typeof res === 'object' && 'providers' in res) {
+      const obj = res as { providers?: unknown }
+      if (Array.isArray(obj.providers)) return obj.providers as SsoProviderSummary[]
+    }
+    return []
+  }
+
+  /**
+   * Register an OIDC SSO provider for a tenant.
+   * Requires `case.owner` (or `case.admin`).
+   */
+  async createSsoOidcProvider(params: {
+    tenantId: string
+    providerId: string
+    issuer: string
+    domain: string
+    clientId: string
+    clientSecret: string
+    authorizationEndpoint?: string
+    tokenEndpoint?: string
+    jwksEndpoint?: string
+    userInfoEndpoint?: string
+  }): Promise<{ providerId: string; redirectURI: string }> {
+    const url = `/management/tenants/${encodeURIComponent(params.tenantId)}/sso/oidc`
+    const res = (await this._http.post(url, {
+      providerId: params.providerId,
+      issuer: params.issuer,
+      domain: params.domain,
+      clientId: params.clientId,
+      clientSecret: params.clientSecret,
+      authorizationEndpoint: params.authorizationEndpoint,
+      tokenEndpoint: params.tokenEndpoint,
+      jwksEndpoint: params.jwksEndpoint,
+      userInfoEndpoint: params.userInfoEndpoint,
+    })) as unknown
+    if (res && typeof res === 'object') {
+      const obj = res as { providerId?: string; redirectURI?: string }
+      if (obj.providerId && obj.redirectURI) {
+        return { providerId: obj.providerId, redirectURI: obj.redirectURI }
+      }
+    }
+    throw new Error('Unexpected SSO provider creation response')
+  }
+
+  /**
+   * Delete an SSO provider for a tenant.
+   * Requires `case.owner` (or `case.admin`).
+   */
+  async deleteSsoProvider(params: { tenantId: string; providerId: string }): Promise<void> {
+    const url = `/management/tenants/${encodeURIComponent(params.tenantId)}/sso/${encodeURIComponent(params.providerId)}`
+    await this._http.delete(url)
+  }
+
   // ── Member Management ───────────────────────────────────────────
 
   /**
-   * List tenant members (Keycloak users with client roles).
+   * List tenant members (Better Auth organization members).
    * Requires `case.owner` scope.
    */
   async listMembers(params: { tenantId: string }): Promise<TenantMember[]> {
@@ -541,7 +603,7 @@ export class CaseApiClient {
   }
 
   /**
-   * Delete the user from Keycloak.
+   * Delete the user account.
    * Requires `case.owner` scope.
    */
   async deleteMember(params: { tenantId: string; userId: string }): Promise<void> {
@@ -786,5 +848,13 @@ export type CgeCredentialsPublic = {
   clientIdMasked: string | null
   discoveryUrl: string | null
   updatedAt: string | null
+}
+
+export type SsoProviderSummary = {
+  providerId: string
+  issuer: string | null
+  domain: string | null
+  organizationId: string | null
+  protocol: 'oidc' | 'saml' | 'unknown'
 }
 

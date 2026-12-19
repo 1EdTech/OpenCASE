@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express'
 import crypto from 'node:crypto'
 
-import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter'
-import { UrnCaseUriHelper } from '../../../../../domain/case/value-objects/LinkData'
-import { CaseVersion } from '../../../../../domain/case/value-objects/Identifiers'
-import { stripOpenCaseExtensions } from '../../../../../application/case/services/openCaseExtensions'
+import { StatusInfoFormatter } from '../../../../../infrastructure/http/StatusInfoFormatter.js'
+import { UrnCaseUriHelper } from '../../../../../domain/case/value-objects/LinkData.js'
+import { CaseVersion } from '../../../../../domain/case/value-objects/Identifiers.js'
+import { stripOpenCaseExtensions } from '../../../../../application/case/services/openCaseExtensions.js'
 
 export { stripOpenCaseExtensions }
 

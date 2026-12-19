@@ -75,6 +75,7 @@ export function createFetchHttpClient(baseUrl: string, options: FetchHttpClientO
     const res = await fetch(fullUrl, {
       method,
       headers,
+      credentials: 'include',
       body: body === undefined ? undefined : JSON.stringify(body),
     })
 

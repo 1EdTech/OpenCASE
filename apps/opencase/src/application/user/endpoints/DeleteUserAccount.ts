@@ -1,7 +1,7 @@
-import { UserAccountRepository } from '../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../ports/TenantMembershipRepository'
-import { type UserAccountId } from '../../../domain/user/entities/UserAccount'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { UserAccountRepository } from '../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../ports/TenantMembershipRepository.js'
+import { type UserAccountId } from '../../../domain/user/entities/UserAccount.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface DeleteUserAccountCommand {
   accountId: UserAccountId

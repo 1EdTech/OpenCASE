@@ -12,7 +12,7 @@ Under the hood, the CASE model is treated as a **graph** (items + associations).
 * Tailwind CSS v4
 * shadcn/ui components
 * Vitest (unit testing)
-* oidc-client-ts (authentication)
+* better-auth (authentication via OpenCASE `/api/auth`)
 
 ---
 

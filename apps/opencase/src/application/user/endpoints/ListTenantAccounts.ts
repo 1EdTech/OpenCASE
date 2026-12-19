@@ -1,7 +1,7 @@
-import { TenantMembershipRepository } from '../ports/TenantMembershipRepository'
-import { UserAccountRepository } from '../ports/UserAccountRepository'
-import { type TenantId } from '../../../domain/case/value-objects/Identifiers'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { TenantMembershipRepository } from '../ports/TenantMembershipRepository.js'
+import { UserAccountRepository } from '../ports/UserAccountRepository.js'
+import { type TenantId } from '../../../domain/case/value-objects/Identifiers.js'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface ListTenantAccountsQuery {
   tenantId: TenantId

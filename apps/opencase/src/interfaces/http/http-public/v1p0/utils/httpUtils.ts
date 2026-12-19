@@ -1,2 +1,2 @@
-export * from '../../v1p1/utils/httpUtils'
+export * from '../../v1p1/utils/httpUtils.js'
 

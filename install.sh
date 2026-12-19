@@ -106,22 +106,12 @@ function check_folder() {
   fi
 }
 
-# Keycloak keeps its first admin password, so data of an earlier install would refuse a new one.
-function check_no_earlier_data() {
-  local project volumes
-  project="$(basename "$dir" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
-  volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | tr '\n' ' ')"
-  [[ -z "$volumes" ]] || fail "Docker already has data of a Compose project named $project: ${volumes% }." \
-    "Install in a folder with another name (OPENCASE_DIR), or remove those volumes."
-}
-
 # Plain HTTP on port 3000, reachable only from this computer.
 function local_settings() {
   cat <<EOF
 TRAEFIK_CONFIG=traefik/traefik-http.yml
 TRAEFIK_PORTS_WEB=127.0.0.1:3000:3000
 TRAEFIK_PORTS_ALT=127.0.0.1:8080:8080
-KEYCLOAK_SSL_REQUIRED=none
 OPENCASE_SCHEME=http
 OPENCASE_PORT_SUFFIX=:3000
 EOF
@@ -133,7 +123,6 @@ function https_settings() {
 TRAEFIK_CONFIG=traefik/traefik-https.yml
 TRAEFIK_PORTS_WEB=443:443
 TRAEFIK_PORTS_ALT=80:80
-KEYCLOAK_SSL_REQUIRED=external
 OPENCASE_SCHEME=https
 OPENCASE_PORT_SUFFIX=
 ACME_EMAIL=$ACME_EMAIL
@@ -169,8 +158,10 @@ COMPOSE_FILE=$release_compose_file
 OPENCASE_VERSION=$version
 OPENCASE_HOSTNAME=$host
 $tls
-# The Keycloak admin, and system-admin@local in OpenCASE.
+# The password of OpenCASE's system administrator, system-admin@example.com.
 ADMIN_PASSWORD=$password
+# Signs OpenCASE's sessions and tokens. Changing it signs everyone out.
+BETTER_AUTH_SECRET=$(secret 32)
 # Encrypts the CASE Global credentials OpenCASE stores. Changing it makes them unreadable.
 CGE_CREDENTIALS_ENCRYPTION_KEY=$(secret 32)
 EOF
@@ -193,33 +184,26 @@ function start() {
   docker compose up -d --remove-orphans || fail 'OpenCASE did not start: see the messages above.'
 }
 
-# Succeeds when $url$1 answers. The editor answers any path, so /health must give the API's own answer.
+# Succeeds when $url$1 answers with $2 in its body. The editor answers any path with its page, so an API path
+# must give the API's own answer.
 function responds() {
-  if [[ "$1" == /health ]]; then
-    curl -fs --max-time 10 ${resolve[@]+"${resolve[@]}"} "$url$1" | grep '"status":"ok"' >/dev/null
-  else
-    curl -fs --max-time 10 -o /dev/null ${resolve[@]+"${resolve[@]}"} "$url$1"
-  fi
+  curl -fs --max-time 10 ${resolve[@]+"${resolve[@]}"} "$url$1" | grep -F "$2" >/dev/null
 }
 
-# Waits until OpenCASE responds and Keycloak shows the editor's sign-in page, which OpenCASE sets up.
+# Waits until the API, its sign-in service (Better Auth) and the editor respond.
 function wait_until_ready() {
-  local host scheme realm prefix tenant signin path deadline
+  local host scheme check path expected deadline
   local resolve=()
   host="$(env_value OPENCASE_HOSTNAME)"
   scheme="$(env_value OPENCASE_SCHEME)"
-  realm="$(env_value KEYCLOAK_REALM)"
-  prefix="$(env_value OIDC_CLIENT_ID_PREFIX)"
-  tenant="$(env_value DEFAULT_TENANT_ID)"
   url="${scheme:-http}://$host$(env_value OPENCASE_PORT_SUFFIX)"
   # Check through this server even if the domain's DNS points elsewhere.
   [[ "$scheme" != https ]] || resolve=(--resolve "$host:443:127.0.0.1")
-  signin="/realms/${realm:-opencase}/protocol/openid-connect/auth?response_type=code&scope=openid"
-  signin="$signin&client_id=${prefix:-tenant-}${tenant:-system}&redirect_uri=$url/"
   echo "Waiting for OpenCASE at $url"
   deadline=$((SECONDS + 300))
-  for path in /health "$signin" /; do
-    until responds "$path"; do
+  for check in '/health "status":"ok"' '/api/auth/ok "ok":true' '/ <html'; do
+    path="${check%% *}" expected="${check#* }"
+    until responds "$path" "$expected"; do
       ((SECONDS < deadline)) || fail "$url$path did not respond in 5 minutes. See: docker compose ps; docker compose logs"
       sleep 5
     done
@@ -230,8 +214,8 @@ function print_summary() {
   echo
   echo "OpenCASE $version is running at $url"
   if [[ -n "$password" ]]; then
-    echo "Sign in as system-admin@local with the password $password"
-    echo "It is ADMIN_PASSWORD in $dir/.env, also for the Keycloak admin console ($url/admin/, user admin)."
+    echo "Sign in as system-admin@example.com with the password $password"
+    echo "It is ADMIN_PASSWORD in $dir/.env."
   fi
   echo "Manage it in $dir with docker compose: ps, logs -f, down, up -d."
   echo "To update: OPENCASE_DIR=$dir bash <(curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh) [VERSION]"
@@ -247,7 +231,6 @@ function main() {
     download_release
     update_settings
   else
-    check_no_earlier_data
     ask_settings
     download_release
     write_settings

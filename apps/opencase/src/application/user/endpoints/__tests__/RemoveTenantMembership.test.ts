@@ -1,6 +1,6 @@
-import { RemoveTenantMembership } from '../RemoveTenantMembership'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { TenantMembership } from '../../../../domain/user/entities/TenantMembership'
+import { RemoveTenantMembership } from '../RemoveTenantMembership.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { TenantMembership } from '../../../../domain/user/entities/TenantMembership.js'
 
 describe('RemoveTenantMembership', () => {
   let mockMembershipRepo: jest.Mocked<TenantMembershipRepository>

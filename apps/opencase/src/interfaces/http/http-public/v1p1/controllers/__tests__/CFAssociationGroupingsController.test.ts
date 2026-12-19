@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFAssociationGroupingsControllerV1p1 } from '../CFAssociationGroupingsController'
-import { GetCFAssociationGrouping } from '../../../../../../application/case/endpoints/GetCFAssociationGrouping'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFAssociationGroupingsControllerV1p1 } from '../CFAssociationGroupingsController.js'
+import { GetCFAssociationGrouping } from '../../../../../../application/case/endpoints/GetCFAssociationGrouping.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFAssociationGroupingsControllerV1p1', () => {
   let controller: CFAssociationGroupingsControllerV1p1

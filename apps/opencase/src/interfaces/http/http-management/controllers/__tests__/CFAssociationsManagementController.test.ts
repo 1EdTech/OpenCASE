@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFAssociationsManagementController } from '../CFAssociationsManagementController'
-import { UpdateCFAssociation } from '../../../../../application/case/endpoints/UpdateCFAssociation'
-import { DeleteCFAssociation } from '../../../../../application/case/endpoints/DeleteCFAssociation'
+import { CFAssociationsManagementController } from '../CFAssociationsManagementController.js'
+import { UpdateCFAssociation } from '../../../../../application/case/endpoints/UpdateCFAssociation.js'
+import { DeleteCFAssociation } from '../../../../../application/case/endpoints/DeleteCFAssociation.js'
 
 describe('CFAssociationsManagementController', () => {
   let controller: CFAssociationsManagementController

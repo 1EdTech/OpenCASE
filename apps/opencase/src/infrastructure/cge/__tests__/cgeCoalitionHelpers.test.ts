@@ -4,7 +4,7 @@ import {
   extractCoalitionPagination,
   matchFrameworkEntry,
   resolvePublisherUriFromCoalition
-} from '../cgeCoalitionHelpers'
+} from '../cgeCoalitionHelpers.js'
 
 describe('cgeCoalitionHelpers', () => {
   describe('buildFrameworkListQuery', () => {

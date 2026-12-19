@@ -1,4 +1,4 @@
-import type { JsonSchemaValidator } from '../../../infrastructure/validation/JsonSchemaValidator'
+import type { JsonSchemaValidator } from '../../../infrastructure/validation/JsonSchemaValidator.js'
 
 /** Resolve the parent container and key a JSON Pointer (AJV `instancePath`) refers to. */
 function resolvePointer (root: any, pointer: string): { parent: any, key: string } | null {

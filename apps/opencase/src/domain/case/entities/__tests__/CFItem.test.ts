@@ -1,5 +1,5 @@
-import { CFItem } from '../CFItem';
-import { CaseVersion, TenantId } from '../../value-objects/Identifiers';
+import { CFItem } from '../CFItem.js';
+import { CaseVersion, TenantId } from '../../value-objects/Identifiers.js';
 
 describe('CFItem', () => {
   const tenantId: TenantId = 'test-tenant';

@@ -1,8 +1,8 @@
-import { DeleteUserAccount } from '../DeleteUserAccount'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
-import { TenantMembership } from '../../../../domain/user/entities/TenantMembership'
+import { DeleteUserAccount } from '../DeleteUserAccount.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
+import { TenantMembership } from '../../../../domain/user/entities/TenantMembership.js'
 
 describe('DeleteUserAccount', () => {
   let mockAccountRepo: jest.Mocked<UserAccountRepository>

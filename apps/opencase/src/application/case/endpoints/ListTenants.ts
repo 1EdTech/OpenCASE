@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { logger } from '../../../infrastructure/logging/Logger'
+import { logger } from '../../../infrastructure/logging/Logger.js'
 
 export interface ListTenantsQuery {
   baseDataDir: string

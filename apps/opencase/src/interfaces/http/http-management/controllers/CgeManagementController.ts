@@ -1,15 +1,15 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import type { Request, Response, RequestHandler } from 'express'
-import type { FileCgeCredentialsStore } from '../../../../infrastructure/cge/FileCgeCredentialsStore'
-import type { CgeApiClient } from '../../../../infrastructure/cge/CgeApiClient'
-import type { ImportFramework } from '../../../../application/case/endpoints/ImportFramework'
-import type { ImportCgeCachedFramework } from '../../../../application/cge/endpoints/ImportCgeCachedFramework'
-import type { SearchCachedFrameworkItems } from '../../../../application/cge/endpoints/SearchCachedFrameworkItems'
-import { requireMatchingTenant } from '../../middleware/tenantAccess'
-import { getParam } from '../../utils/expressParams'
-import { getCaseVersion } from '../../utils/caseVersion'
-import { resolveCgeOpenIdDiscovery } from '../../../../infrastructure/cge/resolveCgeOpenIdDiscovery'
-import { logger } from '../../../../infrastructure/logging/Logger'
+import type { FileCgeCredentialsStore } from '../../../../infrastructure/cge/FileCgeCredentialsStore.js'
+import type { CgeApiClient } from '../../../../infrastructure/cge/CgeApiClient.js'
+import type { ImportFramework } from '../../../../application/case/endpoints/ImportFramework.js'
+import type { ImportCgeCachedFramework } from '../../../../application/cge/endpoints/ImportCgeCachedFramework.js'
+import type { SearchCachedFrameworkItems } from '../../../../application/cge/endpoints/SearchCachedFrameworkItems.js'
+import { requireMatchingTenant } from '../../middleware/tenantAccess.js'
+import { getParam } from '../../utils/expressParams.js'
+import { getCaseVersion } from '../../utils/caseVersion.js'
+import { resolveCgeOpenIdDiscovery } from '../../../../infrastructure/cge/resolveCgeOpenIdDiscovery.js'
+import { logger } from '../../../../infrastructure/logging/Logger.js'
 
 export class CgeManagementController {
   constructor (
@@ -57,7 +57,10 @@ export class CgeManagementController {
       logger.info({ tenantId, sub: (req as any).user?.sub }, 'CGE credentials updated')
       return res.status(200).json(pub)
     } catch (error: any) {
-      return res.status(400).json({ error: error?.message || 'Failed to store credentials' })
+      const message = error?.message || 'Failed to store credentials'
+      const missingKey = /CGE_CREDENTIALS_ENCRYPTION_KEY/i.test(message)
+      logger.warn({ error: message, missingKey }, 'Failed to store CGE credentials')
+      return res.status(missingKey ? 503 : 400).json({ error: message })
     }
   }
 

@@ -1,9 +1,9 @@
-import { CreateFramework } from '../CreateFramework'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFItem } from '../../../../domain/case/entities/CFItem'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
+import { CreateFramework } from '../CreateFramework.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFItem } from '../../../../domain/case/entities/CFItem.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
 
 describe('CreateFramework — mirror fork behavior', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

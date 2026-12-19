@@ -1,4 +1,4 @@
-import { stripNonDataFields, mintForkedIdentifiers } from '../mirrorFork'
+import { stripNonDataFields, mintForkedIdentifiers } from '../mirrorFork.js'
 
 describe('stripNonDataFields', () => {
   it('strips ext:opencase and lastChangeDateTime at every entity level', () => {

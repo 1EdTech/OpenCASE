@@ -1,8 +1,8 @@
-import { GetCFDocument } from '../GetCFDocument'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
+import { GetCFDocument } from '../GetCFDocument.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
 
 describe('GetCFDocument', () => {
   let mockRepository: jest.Mocked<CFPackageRepository>

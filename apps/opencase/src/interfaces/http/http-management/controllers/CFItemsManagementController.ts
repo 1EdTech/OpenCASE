@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { type Request, type Response } from 'express'
-import { type UpdateCFItem } from '../../../../application/case/endpoints/UpdateCFItem'
-import { type DeleteCFItem } from '../../../../application/case/endpoints/DeleteCFItem'
-import { type LookupItemDocuments } from '../../../../application/case/endpoints/LookupItemDocuments'
-import { getParam } from '../../utils/expressParams'
-import { getCaseVersion } from '../../utils/caseVersion'
+import { type UpdateCFItem } from '../../../../application/case/endpoints/UpdateCFItem.js'
+import { type DeleteCFItem } from '../../../../application/case/endpoints/DeleteCFItem.js'
+import { type LookupItemDocuments } from '../../../../application/case/endpoints/LookupItemDocuments.js'
+import { getParam } from '../../utils/expressParams.js'
+import { getCaseVersion } from '../../utils/caseVersion.js'
 
 export class CFItemsManagementController {
   constructor (

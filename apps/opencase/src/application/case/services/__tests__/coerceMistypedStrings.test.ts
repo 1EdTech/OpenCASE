@@ -1,5 +1,5 @@
-import { coerceMistypedStrings } from '../coerceMistypedStrings'
-import { JsonSchemaValidator } from '../../../../infrastructure/validation/JsonSchemaValidator'
+import { coerceMistypedStrings } from '../coerceMistypedStrings.js'
+import { JsonSchemaValidator } from '../../../../infrastructure/validation/JsonSchemaValidator.js'
 
 describe('coerceMistypedStrings', () => {
   let validator: JsonSchemaValidator

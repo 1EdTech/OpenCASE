@@ -1,10 +1,10 @@
 import { Request, Response } from 'express'
-import { CFPackagesManagementController } from '../CFPackagesManagementController'
-import { DeleteCFDocument } from '../../../../../application/case/endpoints/DeleteCFDocument'
-import { RestoreFramework } from '../../../../../application/case/endpoints/RestoreFramework'
-import { ListFrameworks } from '../../../../../application/case/endpoints/ListFrameworks'
-import { CreateFramework } from '../../../../../application/case/endpoints/CreateFramework'
-import { ImportFramework } from '../../../../../application/case/endpoints/ImportFramework'
+import { CFPackagesManagementController } from '../CFPackagesManagementController.js'
+import { DeleteCFDocument } from '../../../../../application/case/endpoints/DeleteCFDocument.js'
+import { RestoreFramework } from '../../../../../application/case/endpoints/RestoreFramework.js'
+import { ListFrameworks } from '../../../../../application/case/endpoints/ListFrameworks.js'
+import { CreateFramework } from '../../../../../application/case/endpoints/CreateFramework.js'
+import { ImportFramework } from '../../../../../application/case/endpoints/ImportFramework.js'
 
 describe('CFPackagesManagementController', () => {
   let controller: CFPackagesManagementController

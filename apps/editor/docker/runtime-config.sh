@@ -26,15 +26,13 @@ setting() {
 }
 
 base_url="$(setting OPENCASE_BASE_URL '')"
-authority="$(setting OPENCASE_OIDC_AUTHORITY '')"
-client_id_prefix="$(setting OPENCASE_OIDC_CLIENT_ID_PREFIX tenant-)"
+auth_base_path="$(setting OPENCASE_AUTH_BASE_PATH /api/auth)"
 tenant="$(setting OPENCASE_DEFAULT_TENANT_ID system)"
 
 cat >/usr/share/nginx/html/runtime-config.js <<EOF
 window.OPENCASE_CONFIG = Object.freeze({
   opencaseBaseUrl: "$base_url",
-  oidcAuthority: "$authority",
-  oidcClientIdPrefix: "$client_id_prefix",
+  authBasePath: "$auth_base_path",
   defaultTenantId: "$tenant",
 });
 EOF

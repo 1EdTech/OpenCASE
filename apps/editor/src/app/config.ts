@@ -1,7 +1,7 @@
 type AppConfig = {
   opencaseBaseUrl: string
-  oidcAuthority: string
-  oidcClientIdPrefix: string
+  /** Better Auth's path on the OpenCASE API (default `/api/auth`). */
+  authBasePath: string
   /** The OpenCASE tenant users sign in to; `system` unless OPENCASE_DEFAULT_TENANT_ID overrides it. */
   defaultTenantId: string
 }

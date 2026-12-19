@@ -2,34 +2,36 @@
 
 ## Base Configuration
 
-- **Base URL:** `http://localhost:8080` (default port, configurable via `PORT` env var)
-- **Keycloak URL:** `http://localhost:8081`
-- **Keycloak Realm:** `opencase`
-- **Tenant client id convention:** `tenant-<tenantId>` (default prefix: `tenant-`)
-- **Example Tenant:** `demo`
+- **Base URL:** `http://localhost:8080` (default port, configurable via `PORT` env var; via Traefik often `http://localhost:3000`)
+- **Auth base:** `{base_url}/api/auth` (Better Auth, in-process)
+- **Token URL:** `{base_url}/api/auth/oauth2/token`
+- **Resource (JWT aud):** `{base_url}/ims/case` (or `AUTH_CASE_RESOURCE`)
+- **Example Tenant:** `demo` (organization slug = tenantId)
 - **Demo Document ID:** `c739fefe-4f94-4a75-9203-e8621a7c2a1a`
 - **Demo Item ID:** `demo-item-1`
 - **Demo Association ID:** `demo-assoc-1`
 
 ---
 
-## 1. Keycloak Token Endpoint (Get Access Token)
+## 1. Better Auth Token Endpoint (Get Access Token)
+
+Use **client_credentials** with an OpenCASE API key (`client_id` / `client_secret` from `POST /management/tenants/{tenantId}/api-keys`). Password grant is **not** available.
 
 **Request:**
 - **Method:** `POST`
-- **URL:** `http://localhost:8081/realms/opencase/protocol/openid-connect/token`
+- **URL:** `http://localhost:8080/api/auth/oauth2/token`
 - **Headers:**
   - `Content-Type: application/x-www-form-urlencoded`
 - **Body (x-www-form-urlencoded)**:
-  - `grant_type=password` (dev convenience)
-  - `client_id=tenant-demo`
-  - `username=admin@demo.local`
-  - `password=<temporary password returned by POST /management/tenants>`
+  - `grant_type=client_credentials`
+  - `client_id=<api-key client id>`
+  - `client_secret=<api-key client secret>`
+  - `resource=http://localhost:8080/ims/case`
 
-**Note on scopes vs roles:**
+**Note on scopes:**
 
-- In Keycloak, the request parameter `scope` is for OIDC scopes like `openid`/`profile`/`email`.
-- Authorization in OpenCASE (e.g. `case.admin`) is granted via **Keycloak client roles** (e.g. `resource_access["tenant-system"].roles` contains `case.admin`), not by requesting `scope=case.admin`.
+- API keys are issued with `case.read` (see API key creation). Authorization uses the JWT `scope` claim (and `tenantId`), not a password-grant user role.
+- Interactive Editor access uses Better Auth **session cookies**, not this token endpoint.
 
 **Expected Response:**
 - **Status:** `200 OK`
@@ -593,6 +595,7 @@ All endpoints return standardized error responses using `imsx_StatusInfoDType`:
 
 Create a Postman environment with:
 - `base_url`: `http://localhost:8080`
+- `client_id` / `client_secret`: from a tenant API key
 - `access_token`: (leave empty, will be set by script)
 - `document_id`: `c739fefe-4f94-4a75-9203-e8621a7c2a1a`
 - `item_id`: `demo-item-1`
@@ -601,10 +604,10 @@ Create a Postman environment with:
 ### Pre-request Script (Collection Level)
 
 ```javascript
-// Auto-fetch token if not set or expired
+// Auto-fetch token if not set (API key client_credentials)
 if (!pm.environment.get("access_token")) {
     pm.sendRequest({
-        url: "http://localhost:8081/realms/opencase/protocol/openid-connect/token",
+        url: "http://localhost:8080/api/auth/oauth2/token",
         method: "POST",
         header: {
             "Content-Type": "application/x-www-form-urlencoded"
@@ -612,10 +615,10 @@ if (!pm.environment.get("access_token")) {
         body: {
             mode: "urlencoded",
             urlencoded: [
-                { key: "grant_type", value: "password" },
-                { key: "client_id", value: "tenant-demo" },
-                { key: "username", value: "admin@demo.local" },
-                { key: "password", value: "<temporary password>" }
+                { key: "grant_type", value: "client_credentials" },
+                { key: "client_id", value: pm.environment.get("client_id") },
+                { key: "client_secret", value: pm.environment.get("client_secret") },
+                { key: "resource", value: "http://localhost:8080/ims/case" }
             ]
         }
     }, function (err, res) {
@@ -639,7 +642,7 @@ Authorization: Bearer {{access_token}}
 
 ## Quick Test Sequence
 
-1. **Get Token:** `POST Keycloak /protocol/openid-connect/token` for your tenant client (e.g. `tenant-demo`)
+1. **Get Token:** `POST /api/auth/oauth2/token` with `grant_type=client_credentials` and `resource` for your API key
 2. **Discovery:** `GET /ims/case/v1p1/discovery/imscasev1p1_openapi3_v1p0.json` (no auth)
 3. **Get All Documents:** `GET /ims/case/v1p1/CFDocuments` (with auth)
 4. **Get Document:** `GET /ims/case/v1p1/CFDocuments/c739fefe-4f94-4a75-9203-e8621a7c2a1a`
@@ -655,7 +658,7 @@ Authorization: Bearer {{access_token}}
 - **UUID Validation:** All endpoints validate UUID format. Non-UUID identifiers will return 404.
 - **Demo Data:** The demo data uses non-UUID identifiers for items (`demo-item-1`) and associations (`demo-assoc-1`). These will return 404 unless you update them to UUID format or modify the validation.
 - **Definitions:** CFSubjects, CFConcepts, CFLicenses, CFItemTypes, and CFAssociationGroupings are stored in `CFDefinitions` within packages. You may need to check the CFPackage response first to get their UUIDs.
-- **Authentication:** All endpoints except Discovery require Bearer token authentication (tokens are issued by Keycloak in this deployment).
+- **Authentication:** All endpoints except Discovery require a Better Auth session cookie or Bearer JWT (from `/api/auth/oauth2/token`). Password grant is gone.
 
 
 

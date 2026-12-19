@@ -1,10 +1,10 @@
-import { CreateFramework } from '../CreateFramework'
-import { CFPackageRepository } from '../../ports/CFPackageRepository'
-import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore'
-import { CFDocument } from '../../../../domain/case/entities/CFDocument'
-import { CFItem } from '../../../../domain/case/entities/CFItem'
-import { CFRubric } from '../../../../domain/case/entities/CFRubric'
-import { CFPackage } from '../../../../domain/case/entities/CFPackage'
+import { CreateFramework } from '../CreateFramework.js'
+import { CFPackageRepository } from '../../ports/CFPackageRepository.js'
+import { FileFrameworkStore, type DocumentMetadata } from '../../../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { CFDocument } from '../../../../domain/case/entities/CFDocument.js'
+import { CFItem } from '../../../../domain/case/entities/CFItem.js'
+import { CFRubric } from '../../../../domain/case/entities/CFRubric.js'
+import { CFPackage } from '../../../../domain/case/entities/CFPackage.js'
 
 // The editor can't author rubrics, CFPackage-level extensions or CFDefinitions-level
 // extensions and never sends the first two (the last only as it loaded them)

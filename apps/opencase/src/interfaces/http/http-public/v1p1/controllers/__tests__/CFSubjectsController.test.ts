@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
-import { CFSubjectsControllerV1p1 } from '../CFSubjectsController'
-import { GetCFSubject } from '../../../../../../application/case/endpoints/GetCFSubject'
-import { absolutizeCaseUris } from '../../utils/httpUtils'
+import { CFSubjectsControllerV1p1 } from '../CFSubjectsController.js'
+import { GetCFSubject } from '../../../../../../application/case/endpoints/GetCFSubject.js'
+import { absolutizeCaseUris } from '../../utils/httpUtils.js'
 
 describe('CFSubjectsControllerV1p1', () => {
   let controller: CFSubjectsControllerV1p1

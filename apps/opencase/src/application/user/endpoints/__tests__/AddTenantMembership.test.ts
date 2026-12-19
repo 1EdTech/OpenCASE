@@ -1,7 +1,8 @@
-import { AddTenantMembership } from '../AddTenantMembership'
-import { UserAccountRepository } from '../../ports/UserAccountRepository'
-import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository'
-import { UserAccount } from '../../../../domain/user/entities/UserAccount'
+import { AddTenantMembership } from '../AddTenantMembership.js'
+import { UserAccountRepository } from '../../ports/UserAccountRepository.js'
+import { TenantMembershipRepository } from '../../ports/TenantMembershipRepository.js'
+import { UserAccount } from '../../../../domain/user/entities/UserAccount.js'
+import { TenantMembership } from '../../../../domain/user/entities/TenantMembership.js'
 
 describe('AddTenantMembership', () => {
   let mockAccountRepo: jest.Mocked<UserAccountRepository>
@@ -80,7 +81,6 @@ describe('AddTenantMembership', () => {
     })
 
     it('should throw error if membership already exists', async () => {
-      const { TenantMembership } = require('../../../../domain/user/entities/TenantMembership')
       const existingMembership = TenantMembership.create({
         id: 'membership-1',
         accountId,

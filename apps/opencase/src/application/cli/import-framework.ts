@@ -1,9 +1,9 @@
-import { FileFrameworkStore } from '../../infrastructure/persistence/file/FileFrameworkStore'
-import { FileCFPackageRepository } from '../../infrastructure/persistence/file/FileCFPackageRepository'
-import { CaseApiClient } from '../../infrastructure/http/CaseApiClient'
-import { JsonSchemaValidator } from '../../infrastructure/validation/JsonSchemaValidator'
-import { ImportFramework } from '../case/endpoints/ImportFramework'
-import { loadConfig } from '../../infrastructure/config/Config'
+import { FileFrameworkStore } from '../../infrastructure/persistence/file/FileFrameworkStore.js'
+import { FileCFPackageRepository } from '../../infrastructure/persistence/file/FileCFPackageRepository.js'
+import { CaseApiClient } from '../../infrastructure/http/CaseApiClient.js'
+import { JsonSchemaValidator } from '../../infrastructure/validation/JsonSchemaValidator.js'
+import { ImportFramework } from '../case/endpoints/ImportFramework.js'
+import { loadConfig } from '../../infrastructure/config/Config.js'
 
 async function main () {
   const args = process.argv.slice(2)

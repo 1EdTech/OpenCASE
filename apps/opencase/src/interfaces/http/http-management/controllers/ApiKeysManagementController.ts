@@ -1,39 +1,40 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { randomBytes } from 'node:crypto'
 import { type Request, type Response } from 'express'
-import { KeycloakAdminClient } from '../../../../infrastructure/keycloak/KeycloakAdminClient'
-import { OidcJwtVerifier } from '../../../../infrastructure/auth/OidcJwtVerifier'
-import { logger } from '../../../../infrastructure/logging/Logger'
+import type { AuthDirectory } from '../../../../infrastructure/auth/AuthDirectory.js'
+import { logger } from '../../../../infrastructure/logging/Logger.js'
 
-export interface ApiKeysControllerConfig {
-  clientIdPrefix: string
+function requestHeaders (req: Request): Headers {
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue
+    if (Array.isArray(value)) {
+      for (const v of value) headers.append(key, v)
+    } else {
+      headers.set(key, value)
+    }
+  }
+  return headers
+}
+
+function authErrorStatus (error: any): number | null {
+  const status = error?.statusCode ?? error?.status
+  if (typeof status === 'number' && status >= 400 && status < 500) return status
+  const msg = String(error?.message ?? error?.body?.message ?? '')
+  if (/UNAUTHORIZED|unauthori[sz]ed/i.test(msg)) return 401
+  if (/FORBIDDEN|forbidden/i.test(msg)) return 403
+  return null
 }
 
 /**
  * Management controller for tenant-level API keys.
  *
- * Each API key is modelled as a Keycloak **confidential client** with the
- * `client_credentials` grant enabled.  External systems use the issued
- * `clientId` / `clientSecret` pair to obtain an access token from Keycloak's
- * token endpoint, which they then present as a Bearer token when calling the
- * CASE Provider API.
- *
- * All endpoints require the `case.owner` scope.
+ * Each API key is an OAuth confidential client with the `client_credentials`
+ * grant. External systems exchange clientId/clientSecret at `/api/auth/oauth2/token`
+ * (with `resource` = the CASE API resource) for a Bearer JWT.
  */
 export class ApiKeysManagementController {
-  constructor (
-    private readonly admin: KeycloakAdminClient,
-    private readonly cfg: ApiKeysControllerConfig
-  ) {}
+  constructor (private readonly directory: AuthDirectory) {}
 
-  // ── Helpers ────────────────────────────────────────────────────
-
-  /** Derive the prefix used for all API-key client IDs within a tenant. */
-  private apiKeyPrefix (tenantId: string): string {
-    return `${tenantId}-api-`
-  }
-
-  /** Validate that the requesting user's tenantId matches the URL param. */
   private checkTenantAccess (req: Request, res: Response): string | null {
     const tokenTenantId = (req as any).tenantId as string | undefined
     const rawUrlTenantId = req.params.tenantId
@@ -49,41 +50,25 @@ export class ApiKeysManagementController {
     return urlTenantId
   }
 
-  // ── Handlers ───────────────────────────────────────────────────
-
-  /**
-   * GET /management/tenants/:tenantId/api-keys
-   *
-   * List all API keys for the tenant.
-   */
   list = async (req: Request, res: Response) => {
     try {
       const tenantId = this.checkTenantAccess(req, res)
       if (!tenantId) return
 
-      const prefix = this.apiKeyPrefix(tenantId)
-      const clients = await this.admin.listClientsByPrefix(prefix)
-
-      const keys = clients.map((c) => ({
-        id: c.id,
-        clientId: c.clientId,
-        description: c.description
-      }))
-
-      res.status(200).json({ apiKeys: keys })
+      const keys = await this.directory.listApiKeys(tenantId)
+      res.status(200).json({
+        apiKeys: keys.map(k => ({
+          id: k.id,
+          clientId: k.clientId,
+          description: k.description,
+        })),
+      })
     } catch (error: any) {
       logger.error({ error }, 'Failed to list API keys')
       res.status(500).json({ error: error.message || 'Failed to list API keys' })
     }
   }
 
-  /**
-   * POST /management/tenants/:tenantId/api-keys
-   *
-   * Create a new API key (Keycloak confidential client).
-   * Returns the clientId and clientSecret — the secret is only visible at
-   * creation time.
-   */
   create = async (req: Request, res: Response) => {
     try {
       const tenantId = this.checkTenantAccess(req, res)
@@ -93,90 +78,26 @@ export class ApiKeysManagementController {
         ? req.body.description.trim()
         : ''
 
-      // Generate a short random suffix for the clientId
-      const shortId = randomBytes(6).toString('hex')
-      const apiKeyClientId = `${this.apiKeyPrefix(tenantId)}${shortId}`
-
-      // 1. Create the confidential client in Keycloak
-      const { id: clientUuid, secret } = await this.admin.createConfidentialClient({
-        clientId: apiKeyClientId,
-        description
-      })
-
-      // 2. Create `case.read` role on this API-key client
-      await this.admin.ensureClientRole(clientUuid, 'case.read')
-
-      // 3. Protocol mapper: inject `tenantId` claim
-      await this.admin.ensureProtocolMapper(clientUuid, {
-        name: 'tenantId',
-        protocol: 'openid-connect',
-        protocolMapper: 'oidc-hardcoded-claim-mapper',
-        config: {
-          'claim.name': 'tenantId',
-          'claim.value': tenantId,
-          'jsonType.label': 'String',
-          'id.token.claim': 'true',
-          'access.token.claim': 'true',
-          'userinfo.token.claim': 'true'
-        }
-      })
-
-      // 4. Protocol mapper: map client roles → `scope` claim
-      await this.admin.ensureProtocolMapper(clientUuid, {
-        name: 'scope',
-        protocol: 'openid-connect',
-        protocolMapper: 'oidc-usermodel-client-role-mapper',
-        config: {
-          clientId: apiKeyClientId,
-          rolePrefix: '',
-          'claim.name': 'scope',
-          'jsonType.label': 'String',
-          multivalued: 'true',
-          'access.token.claim': 'true',
-          'id.token.claim': 'true',
-          'userinfo.token.claim': 'true'
-        }
-      })
-
-      // 5. Protocol mapper: hardcoded audience so the existing JWT verifier
-      //    accepts the token (it checks aud / azp against `tenant-{tenantId}`)
-      const tenantSpaClientId = OidcJwtVerifier.computeTenantClientId(
-        this.cfg.clientIdPrefix,
-        tenantId
+      const created = await this.directory.createApiKey(
+        tenantId,
+        description,
+        requestHeaders(req),
       )
-      await this.admin.ensureProtocolMapper(clientUuid, {
-        name: 'audience',
-        protocol: 'openid-connect',
-        protocolMapper: 'oidc-audience-mapper',
-        config: {
-          'included.client.audience': tenantSpaClientId,
-          'id.token.claim': 'false',
-          'access.token.claim': 'true'
-        }
-      })
-
-      // 6. Assign `case.read` role to the service-account user
-      const { id: saUserId } = await this.admin.getServiceAccountUser(clientUuid)
-      await this.admin.assignClientRoles(saUserId, clientUuid, ['case.read'])
-
-      logger.info({ tenantId, apiKeyClientId }, 'Created API key')
+      logger.info({ tenantId, clientId: created.clientId }, 'Created API key')
 
       res.status(201).json({
-        clientId: apiKeyClientId,
-        clientSecret: secret,
-        description
+        id: created.id,
+        clientId: created.clientId,
+        clientSecret: created.clientSecret,
+        description: created.description,
       })
     } catch (error: any) {
-      logger.error({ error }, 'Failed to create API key')
-      res.status(500).json({ error: error.message || 'Failed to create API key' })
+      const status = authErrorStatus(error)
+      logger.error({ error: error?.message, status }, 'Failed to create API key')
+      res.status(status ?? 500).json({ error: error.message || 'Failed to create API key' })
     }
   }
 
-  /**
-   * DELETE /management/tenants/:tenantId/api-keys/:keyId
-   *
-   * Delete an API key.  `:keyId` is the Keycloak-internal UUID of the client.
-   */
   delete = async (req: Request, res: Response) => {
     try {
       const tenantId = this.checkTenantAccess(req, res)
@@ -189,23 +110,13 @@ export class ApiKeysManagementController {
         return
       }
 
-      // Verify the client belongs to this tenant before deleting
-      const client = await this.admin.getClientByUuid(keyId)
-      if (!client) {
+      const deleted = await this.directory.deleteApiKey(tenantId, keyId)
+      if (!deleted) {
         res.status(404).json({ error: 'API key not found' })
         return
       }
 
-      const prefix = this.apiKeyPrefix(tenantId)
-      if (!client.clientId.startsWith(prefix)) {
-        res.status(403).json({ error: 'API key does not belong to this tenant' })
-        return
-      }
-
-      await this.admin.deleteClient(keyId)
-
-      logger.info({ tenantId, clientId: client.clientId }, 'Deleted API key')
-
+      logger.info({ tenantId, keyId }, 'Deleted API key')
       res.status(200).json({ status: 'deleted' })
     } catch (error: any) {
       logger.error({ error }, 'Failed to delete API key')
