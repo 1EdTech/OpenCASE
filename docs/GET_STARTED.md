@@ -1,91 +1,72 @@
 # Get Started with OpenCASE
 
-Deploy the full OpenCASE stack with a single command.
+Install OpenCASE on a server with one command.
 
 ## What you need
 
 - A Linux server connected to the internet (Ubuntu 22.04+ recommended). A small instance on AWS, GCP, Azure, or any cloud provider is sufficient for most use cases.
-- **Docker** and **Docker Compose** installed on the server
-- **Git** installed on the server
+- **Docker** with **Docker Compose 2.24 or later** installed on the server
 - A **domain name** pointing to your server (e.g. `case.example.com`) — required for automatic HTTPS via Let's Encrypt
 - Ports **80** and **443** open in your firewall
 
 ---
 
-## Step 1 — Clone the repository
+## Install
+
+On the server, run:
 
 ```bash
-git clone git@github.com:1EdTech/OpenCASE.git
-cd OpenCASE
+bash <(curl -fsSL https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh)
 ```
 
----
+The script asks for your domain name and an email address for Let's Encrypt. Then it:
 
-## Step 2 — Configure
+1. downloads the latest release into `./opencase`
+2. writes the settings to `./opencase/.env`, with a new random admin password
+3. starts OpenCASE from the release's published images
+4. waits until OpenCASE responds, then prints its address and how to sign in
 
-Copy the environment template and edit it:
+To read the script before running it, download it first: `curl -fsSLO https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh`, then `bash install.sh`.
 
-```bash
-cp docs/env.example .env
-```
-
-The template defaults to **HTTP / localhost** (port 3000). For a public HTTPS deploy, comment out the HTTP block at the top of `.env`, uncomment the HTTPS block, then set:
-
-| Variable | Purpose | Example |
-|----------|---------|---------|
-| `OPENCASE_HOSTNAME` | Your server's domain name | `case.example.com` |
-| `ADMIN_PASSWORD` | Shared admin password for all services | a strong password |
-| `ACME_EMAIL` | Email for Let's Encrypt certificate alerts | `you@example.com` |
-
-All service URLs are constructed automatically from these variables — no other changes are needed.
+- **A particular release:** `bash install.sh 1.2.3`. The [releases](https://github.com/1EdTech/OpenCASE/releases) list them.
+- **Try it on your own computer:** answer `localhost`. OpenCASE then runs at http://localhost:3000, reachable only from that computer.
+- **Without prompts:** set `OPENCASE_HOSTNAME` and `ACME_EMAIL` in the environment.
 
 ---
 
-## Step 3 — Start
+## Log in
 
-```bash
-docker compose up --build
-```
-
-The first run builds images, pulls dependencies, obtains a TLS certificate, and bootstraps Better Auth (system admin + default tenant). This takes a few minutes. Subsequent starts are much faster.
-
-> **Tip:** Add `-d` to run in the background, then `docker compose logs -f` to follow logs.
-
----
-
-## Step 4 — Verify
-
-Once the logs settle, open your browser:
-
-| URL | What |
-|-----|------|
-| `https://YOUR_DOMAIN` | Editor UI |
-| `https://YOUR_DOMAIN/health` | API health check (JSON) |
-| `https://YOUR_DOMAIN/api/auth` | Better Auth (identity; used by the Editor) |
-
----
-
-## Step 5 — Log in
-
-A system admin account is created on first startup (Better Auth, SQLite at `data/auth.sqlite`):
+The script prints the password of the system admin account:
 
 | Field | Value |
 |-------|-------|
-| Email | `AUTH_SYSTEM_ADMIN_EMAIL` (default `system-admin@example.com`) |
-| Password | `ADMIN_PASSWORD` from `.env` (or `AUTH_SYSTEM_ADMIN_PASSWORD` if set) |
+| Email | `system-admin@example.com` |
+| Password | `ADMIN_PASSWORD` in `opencase/.env` |
 
-Sign in at the Editor UI to start creating frameworks.
+Sign in at your domain to start creating frameworks.
 
 ---
 
-## Managing the stack
+## Managing OpenCASE
+
+Run these in the `opencase` folder:
 
 ```bash
-docker compose down              # stop all services
-docker compose down -v           # stop and remove all data
-docker compose up --build        # restart / rebuild after changes
-docker compose logs -f opencase  # follow logs for a specific service
+docker compose ps                # see the services
+docker compose logs -f opencase  # follow the logs of one service
+docker compose down              # stop OpenCASE
+docker compose up -d             # start it again
 ```
+
+OpenCASE starts again by itself after the server restarts.
+
+To update, run the install command again with `OPENCASE_DIR` set to the `opencase` folder. It keeps your settings and data. Add a version to pick the release; without one, you get the latest:
+
+```bash
+OPENCASE_DIR=$HOME/opencase bash <(curl -fsSL https://raw.githubusercontent.com/1EdTech/OpenCASE/main/install.sh) 1.2.3
+```
+
+The script prints this command for your install when it finishes.
 
 ---
 
@@ -101,9 +82,23 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data and Better Auth SQLite (`auth.sqlite`) live on the host under `apps/opencase/data/`. Back them up by copying that directory.
+Framework data and Better Auth's database (`auth.sqlite`: users, sessions, API keys) are stored on the host under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
 
-TLS certificates are stored in Docker named volumes.
+TLS certificates are stored in a Docker named volume. `docker compose down -v` deletes it.
+
+---
+
+## Install from source
+
+To run code that is not released, build the images yourself:
+
+```bash
+git clone https://github.com/1EdTech/OpenCASE.git
+cd OpenCASE
+cp docs/env.example .env
+```
+
+In `.env`, set `OPENCASE_HOSTNAME` (your domain), `ADMIN_PASSWORD` (a strong password), `ACME_EMAIL` (for Let's Encrypt), and `BETTER_AUTH_SECRET` and `CGE_CREDENTIALS_ENCRYPTION_KEY` (each the output of `openssl rand -hex 32`). The file defaults to HTTPS mode; its comments describe HTTP-only mode for `localhost`. Then start it with `docker compose up -d --build`. The first run builds the images, so it takes a few minutes.
 
 ---
 
@@ -113,12 +108,11 @@ TLS certificates are stored in Docker named volumes.
 
 **Connection refused** — Check that ports 80/443 are open in your firewall and all containers are running (`docker compose ps`).
 
-**Authentication errors after changing hostname** — Verify `OPENCASE_HOSTNAME` in `.env` matches your domain, then restart with `docker compose down && docker compose up --build`.
+**Authentication errors after changing hostname** — Verify `OPENCASE_HOSTNAME` in `.env` matches your domain, then restart with `docker compose down && docker compose up -d`.
 
 ---
 
 ## Next steps
 
-- Change the default admin passwords
 - Create a tenant via the Editor UI and start building frameworks
 - Read the [Editor overview](../apps/editor/README.md) and [OpenCASE overview](../apps/opencase/README.md)

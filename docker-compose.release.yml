@@ -1,0 +1,20 @@
+# Runs the published images of an OpenCASE release instead of building them from source.
+# install.sh selects this file in .env (COMPOSE_FILE) and sets OPENCASE_VERSION, e.g. 1.2.3.
+
+services:
+  traefik:
+    restart: unless-stopped
+
+  opencase:
+    image: ghcr.io/1edtech/opencase:${OPENCASE_VERSION:?Set OPENCASE_VERSION to a release, e.g. 1.2.3}
+    build: !reset null
+    restart: unless-stopped
+    environment:
+      # No development defaults: install.sh writes both to .env.
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env, e.g. to the output of openssl rand -hex 32}
+      - CGE_CREDENTIALS_ENCRYPTION_KEY=${CGE_CREDENTIALS_ENCRYPTION_KEY:?Set CGE_CREDENTIALS_ENCRYPTION_KEY in .env, e.g. to the output of openssl rand -hex 32}
+
+  editor:
+    image: ghcr.io/1edtech/opencase-editor:${OPENCASE_VERSION:?Set OPENCASE_VERSION to a release, e.g. 1.2.3}
+    build: !reset null
+    restart: unless-stopped

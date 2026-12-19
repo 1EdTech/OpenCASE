@@ -8,40 +8,7 @@ For a non-technical overview, see the [OpenCASE README](../README.md).
 
 ## Getting Started
 
-### Install dependencies
-
-```bash
-npm install
-```
-
-### Run in dev mode
-
-```bash
-npm run dev
-```
-
-API is available at: http://localhost:8080
-
-#### Health check:
-
-```
-GET /health
-```
-
-### Build for production
-
-```bash
-npm run build
-npm start
-```
-
-### Using Docker
-
-```bash
-docker-compose up --build
-```
-
-Mount your CASE data at: `./data:/app/data`
+Run OpenCASE from the repository root: see [DEVELOPMENT.md](../../../docs/DEVELOPMENT.md). The API's health check is `GET /health`.
 
 ---
 
@@ -184,19 +151,7 @@ Tenants are **Better Auth organizations**; organization **slug = `tenantId`**. J
 
 ## Configuration
 
-### Environment variables
-
-| Variable | Description | Default |
-|-|-|-|
-| PORT | HTTP port | 8080 |
-| CASE_DATA_DIR | Root of data directory | ./data |
-| BETTER_AUTH_SECRET | Better Auth signing secret (≥32 chars) | (required in production) |
-| AUTH_DATABASE_PATH | Better Auth SQLite path | `data/auth.sqlite` |
-| AUTH_CASE_RESOURCE | JWT `aud` / OAuth `resource` for CASE API | `{publicBaseUrl}/ims/case` |
-| AUTH_SYSTEM_ADMIN_EMAIL | Bootstrap system admin email | `system-admin@example.com` |
-| ADMIN_PASSWORD | Bootstrap admin password (and shared default) | `admin` |
-
-See `docs/env.example` for the full list (SMTP, trusted origins, CGE, SSO).
+[env.example](../../../docs/env.example) describes the settings.
 
 ---
 

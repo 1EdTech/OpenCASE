@@ -61,9 +61,9 @@ docker-compose up --build
 |---------|---------------|-------------|
 | Traefik | 3000 | Reverse proxy (main entry point) |
 | Traefik Dashboard | 8080 | Traefik admin UI |
-| Editor | 5173 | React frontend with hot-reload |
+| Editor | 5173 | React frontend (nginx; the Vite dev server in dev mode) |
 | OpenCASE | 8080 | CASE API backend + Better Auth (`/api/auth`) |
-| Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP) |
+| Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP), in dev mode |
 
 ## URLs
 
@@ -74,7 +74,7 @@ docker-compose up --build
 | http://localhost:3000/api/auth | Better Auth (sessions, OAuth token, JWKS) |
 | http://localhost:3000/health | API health check |
 | http://localhost:8080 | Traefik Dashboard |
-| http://localhost:8025 | Mailpit UI (dev emails) |
+| http://localhost:8025 | Mailpit UI (dev emails), in dev mode |
 
 ## Default Credentials
 
@@ -97,7 +97,7 @@ All transactional emails (password resets, etc.) are captured by [Mailpit](https
 - **Web UI**: http://localhost:8025 — view all captured emails
 - **SMTP**: `mailpit:1025` (internal Docker network)
 
-Mailpit starts automatically with `docker-compose up`. OpenCASE sends password-reset mail through SMTP (`SMTP_HOST` / `SMTP_PORT`); in development that points at Mailpit.
+Mailpit starts in dev mode (`docker-compose.dev.yml`). OpenCASE sends password-reset mail through SMTP (`SMTP_HOST` / `SMTP_PORT`); in dev mode that points at Mailpit.
 
 ### Forgot Password
 
@@ -208,6 +208,16 @@ docker-compose down -v
 
 ---
 
+## Releases
+
+To release, run the **Release** workflow on main (Actions → Release → Run workflow) and pick the part of the version to increase: patch, minor or major. It publishes the API and editor images, `ghcr.io/1edtech/opencase` and `ghcr.io/1edtech/opencase-editor`, for linux/amd64 and linux/arm64 and tagged `X.Y.Z`. Then it tags the commit `vX.Y.Z` and creates a GitHub release with notes from the merged pull requests.
+
+The editor image reads its settings from `OPENCASE_*` variables when it starts: see `apps/editor/docker/runtime-config.sh`.
+
+`install.sh` installs or updates a release on a server: see the [Get Started Guide](GET_STARTED.md).
+
+---
+
 ## Project Structure
 
 ```
@@ -220,6 +230,7 @@ monorepo/
 └── apps/
     ├── editor/               # React frontend
     │   ├── Dockerfile
+    │   ├── Dockerfile.dev
     │   ├── src/
     │   │   ├── app/          # App shell, providers, routing
     │   │   ├── domain/       # CASE entities (Framework, Item, Association)

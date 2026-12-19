@@ -1,15 +1,9 @@
-version: "3.9"
-
-# Pin the Compose project name so Traefik always sees network `opencase_opencasenet`
-# (matches traefik/*.yml). Without this, a different folder name breaks all routes → 404.
-name: opencase
-
 services:
   # =============================================================================
   # Traefik - Reverse Proxy
   # =============================================================================
   traefik:
-    image: traefik:v3
+    image: traefik:v3.7.20
     environment:
       - DOCKER_API_VERSION=1.45
       # ACME email for Let's Encrypt (only used in HTTPS mode)
@@ -26,18 +20,6 @@ services:
     labels:
       # Traefik does not route to itself — disable auto-router
       - "traefik.enable=false"
-
-  # =============================================================================
-  # Mailpit - Local SMTP for dev (catches all emails)
-  # Web UI: http://localhost:8025
-  # =============================================================================
-  mailpit:
-    image: axllent/mailpit
-    ports:
-      - "8025:8025"   # Web UI for viewing captured emails
-      - "1025:1025"   # SMTP server
-    networks:
-      - opencasenet
 
   # =============================================================================
   # OpenCASE - CASE API Backend (+ Better Auth)
@@ -63,9 +45,9 @@ services:
       - AUTH_SYSTEM_ADMIN_EMAIL=${AUTH_SYSTEM_ADMIN_EMAIL:-system-admin@example.com}
       - AUTH_SYSTEM_ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
-      # SMTP for password-reset emails
-      - SMTP_HOST=${SMTP_HOST:-mailpit}
-      - SMTP_PORT=${SMTP_PORT:-1025}
+      # SMTP for password-reset emails; none when empty. Dev mode uses Mailpit.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-25}
       - SMTP_FROM=noreply@${OPENCASE_HOSTNAME:-opencase.local}
       # The tenant ensure-self assigns the default role in (defaults to system when empty)
       - DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
@@ -80,8 +62,6 @@ services:
       - ./apps/opencase/data:/app/data
     networks:
       - opencasenet
-    depends_on:
-      - mailpit
     labels:
       - "traefik.enable=true"
       - "traefik.constraint-label=opencase_opencasenet"
@@ -115,24 +95,17 @@ services:
       - "traefik.http.services.opencase.loadbalancer.server.port=8080"
 
   # =============================================================================
-  # Editor - React Frontend (Vite Dev Server)
+  # Editor - React Frontend (static build served by nginx; docker-compose.dev.yml runs Vite)
   # =============================================================================
   editor:
     build:
       context: ./apps/editor
       dockerfile: Dockerfile
     environment:
-      # All URLs constructed from base variables (scheme://host:port)
-      - VITE_OPENCASE_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
+      # The editor's settings (see apps/editor/docker/runtime-config.sh). URLs are built from base variables (scheme://host:port)
+      - OPENCASE_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
       # The tenant users sign in to (defaults to system when empty)
-      - VITE_DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
-    volumes:
-      # Mount source for hot-reload
-      - ./apps/editor/src:/app/src
-      - ./apps/editor/public:/app/public
-      - ./apps/editor/index.html:/app/index.html
-      # Exclude node_modules from mount
-      - editor_node_modules:/app/node_modules
+      - OPENCASE_DEFAULT_TENANT_ID=${DEFAULT_TENANT_ID:-}
     networks:
       - opencasenet
     depends_on:
@@ -150,10 +123,11 @@ services:
 
 networks:
   opencasenet:
+    # A fixed name, which traefik/*.yml uses, so that any project (folder) name works.
+    name: opencase_opencasenet
     driver: bridge
 
 volumes:
-  editor_node_modules:
   letsencrypt_data:
   # OpenCASE data uses bind mount: ./apps/opencase/data:/app/data
   # This keeps framework files and auth.sqlite visible on host for easy inspection/backup

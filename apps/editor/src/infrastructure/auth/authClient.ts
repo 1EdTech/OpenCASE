@@ -5,7 +5,7 @@ import { getAppConfig } from '@/app/config'
 
 /**
  * Better Auth browser client pointed at the OpenCASE API.
- * In Docker the Editor shares the API origin; locally `VITE_OPENCASE_BASE_URL` may differ.
+ * In Docker the Editor shares the API origin; locally `OPENCASE_BASE_URL` may differ.
  */
 export function createEditorAuthClient () {
   const { opencaseBaseUrl, authBasePath } = getAppConfig()
