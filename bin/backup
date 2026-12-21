@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-set -o errexit -o nounset -o pipefail
 
-# Backs up OpenCASE: its data folder, Keycloak's data, and .env. OpenCASE and Keycloak stop while the
-# files are copied, because a copy that is made while they write can be damaged. Then they start again.
-#
-#   bin/backup [FOLDER]
-#
-# FOLDER must not exist (default: ~/opencase-backup-YYYYMMDD-HHMMSS). The backup contains secrets, so
-# only your user can read it. bin/restore puts it back.
+function error_handler() {
+  echo >&2 "Exited with BAD EXIT CODE '${3}' in file '${1}' at line ${2}."
+  exit "$3"
+}
+trap 'error_handler "${BASH_SOURCE[0]}" "${LINENO}" "$?"' ERR
+set -o errtrace -o errexit -o nounset -o pipefail
+
+# Backs up the data folder, Keycloak's data, and .env, with OpenCASE and Keycloak stopped.
+#   bin/backup [FOLDER]   (a new folder; default ~/opencase-backup-YYYYMMDD-HHMMSS)
 
 backup="${1:-$HOME/opencase-backup-$(date +%Y%m%d-%H%M%S)}"
 [[ "$backup" == /* ]] || backup="$PWD/$backup"
 cd "$(dirname "$0")/.."
 [[ -f .env ]] || { echo "bin/backup: $PWD has no .env" >&2; exit 1; }
 
-# Only the services that run now start again.
+# Starts again only what runs now.
 running="$(docker compose ps --services --status running)"
 restart=()
 for service in keycloak opencase; do
@@ -24,7 +25,7 @@ function start_again() {
   if ((${#restart[@]})); then docker compose start "${restart[@]}"; fi
 }
 
-umask 077
+umask 077 # The backup contains secrets.
 mkdir "$backup"
 trap start_again EXIT
 docker compose stop opencase keycloak
