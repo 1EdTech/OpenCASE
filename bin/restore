@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+
+# Restores a backup from bin/backup into this install: its data folder, Keycloak's data, and .env.
+# This replaces the users, frameworks, and settings of this install; to keep them, run bin/backup first.
+#
+#   bin/restore FOLDER
+#
+# The install must be the same release, with the same public URL: Keycloak keeps the sign-in addresses
+# of the URL that it was set up with. The data folder from before goes to apps/opencase/data.before-restore-*.
+
+[[ $# -eq 1 ]] || { echo 'Usage: bin/restore FOLDER' >&2; exit 1; }
+backup="$(cd "$1" && pwd)"
+cd "$(dirname "$0")/.."
+
+function fail() {
+  echo "bin/restore: $*" >&2
+  exit 1
+}
+
+contents="$(tar -tzf "$backup/opencase.tar.gz")" || fail "Cannot read $backup/opencase.tar.gz."
+for entry in .env apps/opencase/data/; do
+  grep -qxF "$entry" <<<"$contents" || fail "$backup/opencase.tar.gz has no $entry."
+done
+[[ -f "$backup/keycloak/h2/keycloakdb.mv.db" ]] || fail "$backup has no Keycloak database."
+
+trap 'echo "bin/restore: the restore did not finish, and OpenCASE is stopped. See the messages above." >&2' ERR
+docker compose stop opencase keycloak
+kept=""
+if [[ -e apps/opencase/data ]]; then
+  kept="apps/opencase/data.before-restore-$(date +%Y%m%d-%H%M%S)"
+  mv apps/opencase/data "$kept"
+fi
+tar -xzf "$backup/opencase.tar.gz"
+# Root copies the files into Keycloak's volume, then gives them to the volume's owner (Keycloak's user).
+docker compose run --rm --no-deps --user root -v "$backup/keycloak:/restore:ro" --entrypoint bash keycloak -c \
+  'owner=$(stat -c %u:%g /opt/keycloak/data) && find /opt/keycloak/data -mindepth 1 -delete &&
+   cp -r /restore/. /opt/keycloak/data && chown -R "$owner" /opt/keycloak/data'
+docker compose up -d
+trap - ERR
+
+echo "Restored $backup"
+if [[ -n "$kept" ]]; then
+  echo "When OpenCASE works, delete $kept. Its files belong to uid 1000: if your user has another uid, use sudo rm -r."
+fi

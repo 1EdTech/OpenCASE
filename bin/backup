@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+
+# Backs up OpenCASE: its data folder, Keycloak's data, and .env. OpenCASE and Keycloak stop while the
+# files are copied, because a copy that is made while they write can be damaged. Then they start again.
+#
+#   bin/backup [FOLDER]
+#
+# FOLDER must not exist (default: ~/opencase-backup-YYYYMMDD-HHMMSS). The backup contains secrets, so
+# only your user can read it. bin/restore puts it back.
+
+backup="${1:-$HOME/opencase-backup-$(date +%Y%m%d-%H%M%S)}"
+[[ "$backup" == /* ]] || backup="$PWD/$backup"
+cd "$(dirname "$0")/.."
+[[ -f .env ]] || { echo "bin/backup: $PWD has no .env" >&2; exit 1; }
+
+# Only the services that run now start again.
+running="$(docker compose ps --services --status running)"
+restart=()
+for service in keycloak opencase; do
+  if grep -qx "$service" <<<"$running"; then restart+=("$service"); fi
+done
+function start_again() {
+  if ((${#restart[@]})); then docker compose start "${restart[@]}"; fi
+}
+
+umask 077
+mkdir "$backup"
+trap start_again EXIT
+docker compose stop opencase keycloak
+tar -czf "$backup/opencase.tar.gz" .env apps/opencase/data
+docker compose cp keycloak:/opt/keycloak/data "$backup/keycloak"
+echo "Backed up OpenCASE to $backup"
