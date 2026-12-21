@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+
+function error_handler() {
+  echo >&2 "Exited with BAD EXIT CODE '${3}' in file '${1}' at line ${2}."
+  exit "$3"
+}
+trap 'error_handler "${BASH_SOURCE[0]}" "${LINENO}" "$?"' ERR
+set -o errtrace -o errexit -o nounset -o pipefail
+
+# Replaces this install's data folder, Keycloak's data, and .env with a backup from bin/backup.
+#   bin/restore FOLDER
+# Needs the same release and public URL: Keycloak keeps the sign-in addresses of its first URL.
+
+function fail() {
+  echo "bin/restore: $*" >&2
+  exit 1
+}
+
+[[ $# -eq 1 ]] || fail 'usage: bin/restore FOLDER'
+backup="$(cd "$1" && pwd)"
+cd "$(dirname "$0")/.."
+
+[[ -f "$backup/opencase.tar.gz" ]] || fail "$backup has no opencase.tar.gz."
+contents="$(tar -tzf "$backup/opencase.tar.gz")"
+for entry in .env apps/opencase/data/; do
+  grep -qxF "$entry" <<<"$contents" || fail "$backup/opencase.tar.gz has no $entry."
+done
+[[ -f "$backup/keycloak/h2/keycloakdb.mv.db" ]] || fail "$backup has no Keycloak database."
+
+function report_stopped() {
+  if (($? != 0)); then echo 'bin/restore: did not finish; OpenCASE is stopped.' >&2; fi
+}
+trap report_stopped EXIT
+docker compose stop opencase keycloak
+kept=""
+if [[ -e apps/opencase/data ]]; then
+  kept="apps/opencase/data.before-restore-$(date +%Y%m%d-%H%M%S)"
+  mv apps/opencase/data "$kept"
+fi
+tar -xzf "$backup/opencase.tar.gz"
+# As root, so it can read the backup; the files then go to the volume's owner.
+docker compose run --rm --no-deps --user root -v "$backup/keycloak:/restore:ro" --entrypoint bash keycloak -c \
+  'owner=$(stat -c %u:%g /opt/keycloak/data) && find /opt/keycloak/data -mindepth 1 -delete &&
+   cp -r /restore/. /opt/keycloak/data && chown -R "$owner" /opt/keycloak/data'
+docker compose up -d
+
+echo "Restored $backup"
+if [[ -n "$kept" ]]; then
+  echo "When OpenCASE works, delete $kept (uid 1000 owns it: you may need sudo rm -r)."
+fi

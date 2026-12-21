@@ -177,7 +177,8 @@ docker-compose up --build opencase
 # Stop all services
 docker-compose down
 
-# Stop and remove volumes (clean slate)
+# Also remove the volumes: Keycloak's users and realm, the TLS certificates.
+# The data in apps/opencase/data stays: for a clean slate, remove that folder too.
 docker-compose down -v
 ```
 

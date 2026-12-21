@@ -84,9 +84,16 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data is stored on the host filesystem under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
+OpenCASE keeps its data in two places:
 
-Keycloak data (users, realm configuration) and TLS certificates are stored in Docker named volumes. `docker compose down -v` deletes them.
+- The frameworks are in a folder on the host, `apps/opencase/data/`. With the script, this folder is in the `opencase` folder. The API runs as the `node` user (uid 1000), which owns the files in it.
+- Keycloak's data (users, realm configuration) is in the Docker volume `keycloak_data`.
+
+`docker compose down -v` deletes the Keycloak volume and the TLS certificates (Let's Encrypt issues them again). It does not delete the data folder.
+
+To back up OpenCASE, run `bin/backup` in the install folder. It copies the data folder, the Keycloak volume, and `.env` to a new folder, `~/opencase-backup-YYYYMMDD-HHMMSS` (or the folder that you give it). The data needs the settings in `.env`: for example, `CGE_CREDENTIALS_ENCRYPTION_KEY` encrypts the CASE Global credentials. OpenCASE and Keycloak stop while the files are copied, because a copy that is made while they write can be damaged. Then they start again. The backup contains secrets: keep it private.
+
+To restore a backup, run `bin/restore ~/opencase-backup-YYYYMMDD-HHMMSS` in the same install folder, or in a new install of the same release (for example, on a new server). The new install must have the same public URL, because Keycloak keeps the sign-in addresses of the URL that it was set up with. The restore replaces the users, frameworks, and settings of the install: to keep them, run `bin/backup` first. It keeps the data folder from before as `apps/opencase/data.before-restore-*`, which you can delete when the restored OpenCASE works.
 
 ---
 
