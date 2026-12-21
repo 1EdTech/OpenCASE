@@ -1,0 +1,6 @@
+# The image builds its own node_modules and dist. data holds the API's data (docs/GET_STARTED.md).
+node_modules
+dist
+.env
+data
+data.before-restore

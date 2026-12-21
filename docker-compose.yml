@@ -98,7 +98,8 @@ services:
   opencase:
     build: ./apps/opencase
     environment:
-      - CASE_DATA_DIR=${CASE_DATA_DIR:-/app/data}
+      # The data folder: the bind mount below, which docker/entrypoint.sh gives to the node user.
+      - CASE_DATA_DIR=/app/data
       - PORT=8080
       # Keycloak / OIDC configuration
       # External issuer URL — constructed from base variables (scheme://host:port/realms/realm)
