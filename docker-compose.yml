@@ -27,7 +27,8 @@ services:
   opencase:
     build: ./apps/opencase
     environment:
-      - CASE_DATA_DIR=${CASE_DATA_DIR:-/app/data}
+      # The data folder: the bind mount below, which docker/entrypoint.sh gives to the node user.
+      - CASE_DATA_DIR=/app/data
       - PORT=8080
       # Public URL (scheme://host[:port]) — Better Auth baseURL + JWT audience derivation
       - PUBLIC_BASE_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
@@ -36,7 +37,7 @@ services:
       - OPENCASE_PORT_SUFFIX=${OPENCASE_PORT_SUFFIX-:3000}
       # Better Auth
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-dev-only-admin-opencase-auth-secret-32c}
-      - AUTH_DATABASE_PATH=${AUTH_DATABASE_PATH:-/app/data/auth.sqlite}
+      - AUTH_DATABASE_PATH=/app/data/auth.sqlite
       - AUTH_CASE_RESOURCE=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/ims/case
       - OIDC_ISSUER_URL=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}/api/auth
       - AUTH_TRUSTED_ORIGINS=${OPENCASE_SCHEME:-http}://${OPENCASE_HOSTNAME:-localhost}${OPENCASE_PORT_SUFFIX-:3000}
