@@ -91,7 +91,7 @@ OpenCASE keeps its data in two places:
 
 `docker compose down -v` deletes the Keycloak volume and the TLS certificates (Let's Encrypt issues them again). It does not delete the data folder.
 
-Back up the data folder, the Keycloak volume, and `.env` together. The data needs two settings from `.env`: `ADMIN_PASSWORD` is the password of Keycloak's admin user, and `CGE_CREDENTIALS_ENCRYPTION_KEY` encrypts the CASE Global credentials. Stop OpenCASE and Keycloak while you copy, because a copy that is made while they write can be damaged. Run these commands in the folder that has `.env`:
+Back up the data folder, the Keycloak volume, and `.env` together. The data needs the settings in `.env`: for example, `ADMIN_PASSWORD` is the password of Keycloak's admin user, and `CGE_CREDENTIALS_ENCRYPTION_KEY` encrypts the CASE Global credentials. Stop OpenCASE and Keycloak while you copy, because a copy that is made while they write can be damaged. Run these commands in the folder that has `.env`:
 
 ```sh
 backup=~/opencase-backup-$(date +%Y%m%d-%H%M%S)
@@ -103,21 +103,22 @@ docker compose start keycloak opencase
 
 The backup contains secrets: keep it private.
 
-To restore a backup, use the same folder, or install the same release of OpenCASE in a new folder (for example, on a new server). The restore replaces the users and frameworks of that install. In a new folder, first copy the `ADMIN_PASSWORD` and `CGE_CREDENTIALS_ENCRYPTION_KEY` lines from the backup into `.env`, in place of the lines that are there. This command shows them: `tar -xzOf "$backup/opencase.tar.gz" .env | grep -E '^(ADMIN_PASSWORD|CGE_CREDENTIALS_ENCRYPTION_KEY)='`. Then run these commands in that folder, with the name of your backup folder:
+To restore a backup, use the same folder, or install the same release of OpenCASE in a new folder (for example, on a new server) with the same public URL. The URL must not change, because Keycloak keeps the sign-in addresses of the URL that it was set up with. The restore replaces the users, frameworks, and settings of that install: to keep them, back it up first. Run these commands in that folder, with the name of your backup folder:
 
 ```sh
 backup=~/opencase-backup-YYYYMMDD-HHMMSS
-tar -tzf "$backup/opencase.tar.gz" apps/opencase/data/ >/dev/null &&
-  test -d "$backup/keycloak/h2" &&
+tar -tzf "$backup/opencase.tar.gz" .env apps/opencase/data/ >/dev/null &&
+  test -f "$backup/keycloak/h2/keycloakdb.mv.db" &&
   docker compose stop opencase keycloak &&
-  mv apps/opencase/data apps/opencase/data.before-restore &&
-  tar -xzf "$backup/opencase.tar.gz" apps/opencase/data &&
-  docker compose run --rm --no-deps --user root -v "$backup/keycloak:/restore:ro" --entrypoint bash keycloak \
-    -c 'find /opt/keycloak/data -mindepth 1 -delete && cp -r /restore/. /opt/keycloak/data && chown -R 1000:0 /opt/keycloak/data' &&
+  mv apps/opencase/data "apps/opencase/data.before-restore-$(date +%Y%m%d-%H%M%S)" &&
+  tar -xzf "$backup/opencase.tar.gz" &&
+  docker compose run --rm --no-deps --user root -v "$backup/keycloak:/restore:ro" --entrypoint bash keycloak -c \
+    'owner=$(stat -c %u:%g /opt/keycloak/data) && find /opt/keycloak/data -mindepth 1 -delete &&
+     cp -r /restore/. /opt/keycloak/data && chown -R "$owner" /opt/keycloak/data' &&
   docker compose up -d
 ```
 
-The API gives the restored files to the `node` user when it starts. When the restored OpenCASE works, delete `apps/opencase/data.before-restore`. Its files belong to uid 1000; if your user has a different uid, use `sudo rm -r`.
+The API gives the restored files to the `node` user when it starts. When the restored OpenCASE works, delete the `apps/opencase/data.before-restore-*` folder. Its files belong to uid 1000; if your user has a different uid, use `sudo rm -r`.
 
 ---
 

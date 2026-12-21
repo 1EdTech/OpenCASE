@@ -5,5 +5,5 @@
 set -eu
 data=/app/data
 mkdir -p "$data"
-find "$data" \( ! -user node -o ! -group node \) -exec chown -h node:node {} +
+find "$data" ! -user node -exec chown -h node:node {} +
 exec su-exec node "$@"
