@@ -82,9 +82,28 @@ All traffic enters through **Traefik**, which routes requests by URL path. In HT
 
 ## Data persistence
 
-Framework data and Better Auth's database (`auth.sqlite`: users, sessions, API keys) are stored on the host under `apps/opencase/data/` (in the `opencase` folder for an install with the script). Back it up by copying that directory together with `.env`: `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, which cannot be read without it.
+OpenCASE keeps all its data in one folder on the host, `apps/opencase/data/`: the frameworks, and Better Auth's database (`auth.sqlite`: users, sessions, API keys). With the script, this folder is in the `opencase` folder. The API runs as the `node` user (uid 1000), which owns the files in it. `docker compose down -v` does not delete this folder. It deletes only the TLS certificates, which Let's Encrypt issues again.
 
-TLS certificates are stored in a Docker named volume. `docker compose down -v` deletes it.
+Back up the data folder together with `.env`. `CGE_CREDENTIALS_ENCRYPTION_KEY` in `.env` encrypts the CASE Global credentials in the data, and without it they cannot be read. Stop the API while you copy, because a copy of `auth.sqlite` that is made while the API writes to it can be damaged. Run these commands in the folder that has `.env`:
+
+```sh
+docker compose stop opencase
+(umask 077 && tar -czf ~/opencase-backup-$(date +%F).tar.gz .env apps/opencase/data)
+docker compose start opencase
+```
+
+The backup contains secrets: keep it private.
+
+To restore a backup, use the same folder, or install the same release of OpenCASE in a new folder (for example, on a new server). Then run these commands in that folder:
+
+```sh
+docker compose stop opencase
+mv apps/opencase/data apps/opencase/data.before-restore
+tar -xzf ~/opencase-backup-YYYY-MM-DD.tar.gz
+docker compose up -d
+```
+
+The API gives the restored files to the `node` user when it starts. When the restored OpenCASE works, delete `apps/opencase/data.before-restore`. Its files belong to uid 1000; if your user has a different uid, use `sudo rm -r`.
 
 ---
 

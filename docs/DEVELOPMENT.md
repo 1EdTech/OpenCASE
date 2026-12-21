@@ -202,7 +202,8 @@ docker-compose up --build opencase
 # Stop all services
 docker-compose down
 
-# Stop and remove volumes (clean slate)
+# Also remove the volumes (TLS certificates, the editor's node_modules).
+# The data in apps/opencase/data stays: for a clean slate, remove that folder too.
 docker-compose down -v
 ```
 
