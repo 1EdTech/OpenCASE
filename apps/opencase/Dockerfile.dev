@@ -5,6 +5,9 @@ FROM node:22-alpine
 
 WORKDIR /app
 
+# su-exec: docker/entrypoint.sh.
+RUN apk add --no-cache su-exec
+
 # Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
 
@@ -13,10 +16,13 @@ RUN npm install
 # Copy schemas (needed at runtime for validation)
 COPY schemas ./schemas
 
+COPY docker/entrypoint.sh ./docker/entrypoint.sh
+
 # Source code will be mounted as a volume for hot-reload
 # No COPY of src/ or build step needed
 
 EXPOSE 8080
 
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
 # Run in dev mode with ts-node-dev (auto-restart on file changes)
 CMD ["npm", "run", "dev"]

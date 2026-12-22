@@ -4,5 +4,6 @@ dist/
 .env
 .DS_Store
 data/
+data.before-restore-*/
 *.pem
 

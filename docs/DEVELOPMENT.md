@@ -51,10 +51,10 @@ docker-compose up --build
 |---------|---------------|-------------|
 | Traefik | 3000 | Reverse proxy (main entry point) |
 | Traefik Dashboard | 8080 | Traefik admin UI |
-| Editor | 5173 | React frontend with hot-reload |
+| Editor | 5173 | React frontend (nginx; the Vite dev server in dev mode) |
 | OpenCASE | 8080 | CASE API backend |
 | Keycloak | 8080 | OIDC identity provider |
-| Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP) |
+| Mailpit | 8025 / 1025 | Dev email capture (Web UI / SMTP), in dev mode |
 
 ## URLs
 
@@ -65,7 +65,7 @@ docker-compose up --build
 | http://localhost:3000/health | API health check |
 | http://localhost:3000/admin/ | Keycloak Admin Console |
 | http://localhost:8080 | Traefik Dashboard |
-| http://localhost:8025 | Mailpit UI (dev emails) |
+| http://localhost:8025 | Mailpit UI (dev emails), in dev mode |
 
 ## Default Credentials
 
@@ -85,7 +85,7 @@ All transactional emails (password resets, etc.) are captured by [Mailpit](https
 - **Web UI**: http://localhost:8025 — view all captured emails
 - **SMTP**: `mailpit:1025` (internal Docker network)
 
-Mailpit starts automatically with `docker-compose up`. The OpenCASE backend configures Keycloak's SMTP settings to point at Mailpit on startup.
+Mailpit starts in dev mode (`docker-compose.dev.yml`). The OpenCASE backend configures Keycloak's SMTP settings to point at Mailpit on startup.
 
 ### Forgot Password
 
@@ -177,9 +177,20 @@ docker-compose up --build opencase
 # Stop all services
 docker-compose down
 
-# Stop and remove volumes (clean slate)
+# Also remove the volumes: Keycloak's users and realm, the TLS certificates.
+# The data in apps/opencase/data stays: for a clean slate, remove that folder too.
 docker-compose down -v
 ```
+
+---
+
+## Releases
+
+To release, run the **Release** workflow on main (Actions → Release → Run workflow) and pick the part of the version to increase: patch, minor or major. It publishes the API and editor images, `ghcr.io/1edtech/opencase` and `ghcr.io/1edtech/opencase-editor`, for linux/amd64 and linux/arm64 and tagged `X.Y.Z`. Then it tags the commit `vX.Y.Z` and creates a GitHub release with notes from the merged pull requests.
+
+The editor image reads its settings from `OPENCASE_*` variables when it starts: see `apps/editor/docker/runtime-config.sh`.
+
+`install.sh` installs or updates a release on a server: see the [Get Started Guide](GET_STARTED.md).
 
 ---
 
@@ -195,6 +206,7 @@ monorepo/
 └── apps/
     ├── editor/               # React frontend
     │   ├── Dockerfile
+    │   ├── Dockerfile.dev
     │   ├── src/
     │   │   ├── app/          # App shell, providers, routing
     │   │   ├── domain/       # CASE entities (Framework, Item, Association)

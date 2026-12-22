@@ -1,0 +1,130 @@
+name: Release
+
+# Run by hand from main. Publishes the images first, so a failed build leaves no tag or release.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Part of the version to increase
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+# Each release reads the latest tag, so run one at a time.
+concurrency:
+  group: release
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - name: Next version
+        id: next
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo '::error::Run the release from main.'; exit 1; }
+          latest="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' \
+            | { grep -E '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sed 's|^refs/tags/v||' | sort -V | tail -n1)"
+          IFS=. read -r major minor patch <<<"${latest:-0.0.0}"
+          case "$BUMP" in
+            major) major=$((major + 1)) minor=0 patch=0 ;;
+            minor) minor=$((minor + 1)) patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "::error::Unknown bump: $BUMP"; exit 1 ;;
+          esac
+          echo "Releasing v$major.$minor.$patch (latest: ${latest:+v}${latest:-none})"
+          echo "version=$major.$minor.$patch" >>"$GITHUB_OUTPUT"
+          echo "## v$major.$minor.$patch: a $BUMP release after ${latest:+v}${latest:-none}, from ${GITHUB_SHA:0:7}" >>"$GITHUB_STEP_SUMMARY"
+
+  images:
+    name: ${{ matrix.image }}:${{ needs.version.outputs.version }}
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - app: opencase
+            image: opencase
+          - app: editor
+            image: opencase-editor
+    env:
+      # GHCR shows the description of a multi-platform image from its index annotations.
+      DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+      # The Summary step lists the image instead of build-push-action's build details.
+      DOCKER_BUILD_SUMMARY: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Tags X.Y.Z only. The image name is lowercased.
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
+          flavor: latest=false
+
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/${{ matrix.app }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha,scope=release-${{ matrix.app }}
+          cache-to: type=gha,scope=release-${{ matrix.app }},mode=max
+
+      - name: Summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          for tag in $TAGS; do
+            echo "- \`$tag\` (linux/amd64, linux/arm64): \`$DIGEST\`" >>"$GITHUB_STEP_SUMMARY"
+          done
+
+  release:
+    name: Release v${{ needs.version.outputs.version }}
+    needs: [version, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Creates the tag on the released commit. The notes link this run, then list the merged pull requests.
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="$(printf '%s\n' \
+            "Install or update ([Get Started](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/GET_STARTED.md)):" \
+            '```sh' "bash <(curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh) $VERSION" '```' \
+            "Images, built by [run $GITHUB_RUN_ID]($run):" \
+            '```sh' "docker pull $registry/opencase:$VERSION" "docker pull $registry/opencase-editor:$VERSION" '```')"
+          url="$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" \
+            -f name="v$VERSION" -f body="$body" -F generate_release_notes=true --jq .html_url)"
+          echo "Released [v$VERSION]($url)" | tee -a "$GITHUB_STEP_SUMMARY"
