@@ -215,10 +215,13 @@ describe('CreateFramework — mirror fork behavior', () => {
     mockStore.getDocumentMetadata.mockReturnValue(existingMeta)
     mockRepository.load.mockResolvedValue(buildExistingMirrorPkg({ isModifiedFromSource: false }))
 
+    const payload: any = basePayload({ fullStatement: 'Edited statement' })
+    const itemType = { identifier: 'type-1', uri: 'https://source.example.org/ims/case/v1p1/CFItemTypes/type-1', title: 'Standard' }
+    payload.CFItems[0].CFItemTypeURI = itemType
+    payload.CFDefinitions = { CFItemTypes: [{ ...itemType, description: 'Standard', hierarchyCode: '1', lastChangeDateTime: '2024-01-01T00:00:00Z' }] }
+
     createFramework = new CreateFramework(mockRepository, undefined, mockStore)
-    const result = await createFramework.execute({
-      tenantId, caseVersion, payload: basePayload({ fullStatement: 'Edited statement' })
-    })
+    const result = await createFramework.execute({ tenantId, caseVersion, payload })
 
     expect(result.status).toBe('published')
     expect((result as any).forked).toBe(true)
@@ -234,6 +237,9 @@ describe('CreateFramework — mirror fork behavior', () => {
     expect(savedPkg.document.sourcedId).not.toBe(docId)
     expect(savedPkg.document.toJSON().uri).toBe(`/ims/case/v1p1/CFDocuments/${savedPkg.document.sourcedId}`)
     expect(savedPkg.items[0].sourcedId).not.toBe('item-1')
+    const [savedType] = savedPkg.definitions!.CFItemTypes!
+    expect(savedType.identifier).not.toBe('type-1')
+    expect((savedPkg.items[0].toJSON() as any).CFItemTypeURI).toMatchObject({ identifier: savedType.identifier, uri: savedType.uri })
     // The caller learns each new identifier, to update anything outside the package that refers to the old ones.
     expect((result as any).forkedIdentifiers).toEqual({
       [docId]: savedPkg.document.sourcedId,

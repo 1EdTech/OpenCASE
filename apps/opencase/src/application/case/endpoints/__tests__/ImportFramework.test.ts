@@ -219,7 +219,8 @@ describe('ImportFramework', () => {
       expect(doc).not.toHaveProperty('somethingBogus')
       expect(savedPkg.items[0].toJSON()).not.toHaveProperty('notInSpec')
       expect(savedPkg.definitions).toEqual({
-        CFSubjects: [{ identifier: 's-1', uri: 'u', title: 'Math', hierarchyCode: '1', lastChangeDateTime: 'd' }]
+        // An import gives each definition a new identifier and a local URI (mintForkedIdentifiers).
+        CFSubjects: [{ identifier: expect.any(String), uri: expect.stringMatching(/^\/ims\/case\/v1p1\/CFSubjects\//), title: 'Math', hierarchyCode: '1', lastChangeDateTime: 'd' }]
       })
     })
 
