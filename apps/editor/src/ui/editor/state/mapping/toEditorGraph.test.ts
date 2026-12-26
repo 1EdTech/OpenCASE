@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { fromEditorGraph } from './fromEditorGraph'
 import { toEditorGraph } from './toEditorGraph'
 import type { Framework, Item, Association } from '@/domain/framework/model/types'
 import type { FrameworkId, ItemId, AssociationId } from '@/domain/shared/types'
@@ -59,5 +60,40 @@ describe('toEditorGraph', () => {
     // The non-hierarchical edge should still be projected normally.
     expect(graph.edges.some((e) => e.id === String(assoc.id) && e.source === 'item-a' && e.target === 'item-b')).toBe(true)
   })
-})
 
+  it.each([
+    ['unit', 'lesson'],
+    ['lesson', 'unit'],
+  ])('keeps isChildOf on the parent-child edge when the two items are also related (%s to %s)', (from, to) => {
+    const assoc = (id: string, from: string, to: string, associationType: Association['associationType']): Association => ({
+      id: id as AssociationId,
+      fromItemId: from as ItemId,
+      toItemId: to as ItemId,
+      associationType,
+    })
+    const associations = [
+      assoc('root', 'unit', 'fw-1', 'isChildOf'),
+      assoc('child', 'lesson', 'unit', 'isChildOf'),
+      assoc('related', from, to, 'isRelatedTo'),
+    ]
+    const framework: Framework = {
+      id: 'fw-1' as FrameworkId,
+      metadata: { title: 'Test Framework' },
+      items: new Map([makeItem('unit', 'Unit'), makeItem('lesson', 'Lesson')].map((i) => [i.id, i])),
+      associations: new Map(associations.map((a) => [a.id, a])),
+      status: 'Draft',
+    }
+
+    const graph = toEditorGraph({ framework })
+    const edge = graph.edges.find((e) => e.id === 'e_unit_lesson')
+    expect(edge?.data?.associationType).toBe('isChildOf')
+
+    // Saving after the reload keeps all three associations
+    const saved = fromEditorGraph({ graph }).framework.associations
+    expect(Array.from(saved.values(), (a) => `${a.id} ${a.associationType}`).sort()).toEqual([
+      'child isChildOf',
+      'related isRelatedTo',
+      'root isChildOf',
+    ])
+  })
+})
