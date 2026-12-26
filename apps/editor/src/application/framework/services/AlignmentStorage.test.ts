@@ -109,6 +109,21 @@ describe('saveWithAlignmentStorage', () => {
     expect(associationIds(af)).toEqual(['to-math'])
   })
 
+  it('keeps self alignments in the framework when the others move into alignment frameworks', async () => {
+    const withinScience: CFAssociation = {
+      ...toMath,
+      identifier: 'within',
+      destinationNodeURI: { title: 'SCI.2', identifier: 'sci-2', uri: '/ims/case/v1p1/CFItems/sci-2' },
+    }
+    const framework = science('alignmentFramework', [toMath, withinScience])
+    framework.items.set('sci-2' as ItemId, { id: 'sci-2' as ItemId, statement: 'SCI.2' })
+    const { port, stored, saveFramework } = fakeServer([toMath, withinScience])
+    await saveWithAlignmentStorage({ framework, cfPackage: { CFAssociations: [toMath, withinScience] }, saveFramework, port })
+
+    expect(associationIds(stored.get('doc-sci'))).toEqual(['within'])
+    expect(associationIds(stored.get('af-new-1'))).toEqual(['to-math'])
+  })
+
   it('adds to the alignment framework it already owns for that target', async () => {
     const earlier = { ...toMath, identifier: 'earlier' }
     const { port, stored, saveFramework } = fakeServer([toMath], [alignmentFramework('doc-math', [earlier])])

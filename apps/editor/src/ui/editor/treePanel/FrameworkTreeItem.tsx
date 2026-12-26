@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { ChevronDown, ChevronRight, ExternalLink, Link, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ExternalLink, Link, Link2, Plus } from 'lucide-react'
 import type { FrameworkTreeNode } from '@/domain/framework/treeDerivation'
 import type { CFItem } from '@/domain/case/types'
 
@@ -23,6 +23,8 @@ type Props = {
   associationCounts?: Map<string, number>
   /** Called when the association-count badge is clicked */
   onBadgeClick?: (_id: string, _e: React.MouseEvent<HTMLButtonElement>) => void
+  /** How many associations each item takes part in, whatever they point to. Shown when it has no badge for the expanded target. */
+  relationCounts?: Map<string, number>
   /** Show a link out to the item's URI (for rows that aren't on this server) */
   showUriLinks?: boolean
 }
@@ -44,6 +46,7 @@ function FrameworkTreeItem({
   dragOverItemId,
   associationCounts,
   onBadgeClick,
+  relationCounts,
   showUriLinks,
 }: Readonly<Props>) {
   const [hovered, setHovered] = useState(false)
@@ -53,6 +56,7 @@ function FrameworkTreeItem({
   const hasChildren = node.children.length > 0
   const isDraggedOver = dragOverItemId === node.id
   const associationCount = associationCounts?.get(node.id) ?? 0
+  const relationCount = relationCounts?.get(node.id) ?? 0
   const linkUri = showUriLinks && cfItem?.uri && /^https?:\/\//.test(cfItem.uri) ? cfItem.uri : undefined
 
   const rowClass = [
@@ -146,6 +150,19 @@ function FrameworkTreeItem({
                 {associationCount}
               </button>
             )}
+            {associationCount === 0 && relationCount > 0 && (
+              <button
+                type="button"
+                className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-200 transition-colors focus:outline-none focus:ring-1 focus:ring-slate-400"
+                title={`${relationCount} association${relationCount !== 1 ? 's' : ''} — click to see them`}
+                aria-label={`${relationCount} association${relationCount !== 1 ? 's' : ''}`}
+                onClick={(e) => { e.stopPropagation(); onSelect?.(node.id) }}
+                tabIndex={-1}
+              >
+                <Link2 className="h-2.5 w-2.5" />
+                {relationCount}
+              </button>
+            )}
             {linkUri && (
               <a
                 href={linkUri}
@@ -212,6 +229,7 @@ function FrameworkTreeItem({
               dragOverItemId={dragOverItemId}
               associationCounts={associationCounts}
               onBadgeClick={onBadgeClick}
+              relationCounts={relationCounts}
               showUriLinks={showUriLinks}
             />
           ))}
@@ -243,6 +261,7 @@ function areEqual(prev: Readonly<Props>, next: Readonly<Props>): boolean {
     prev.dragOverItemId === next.dragOverItemId &&
     prev.associationCounts === next.associationCounts &&
     prev.onBadgeClick === next.onBadgeClick &&
+    prev.relationCounts === next.relationCounts &&
     prev.showUriLinks === next.showUriLinks &&
     prev.cfItemsById.get(next.node.id) === next.cfItemsById.get(next.node.id)
   )

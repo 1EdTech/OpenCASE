@@ -145,7 +145,7 @@ export function toEditorGraph(params: { framework: Framework }): EditorGraph {
   const nodes: CaseEditorNodeType[] = [fwNode]
   const edges: CaseEditorEdge[] = []
 
-  // Map child -> parent and track associations by their origin/destination for edge data
+  // Map child -> parent, and keep the hierarchical association per parent_child for edge data
   const parentByChild = new Map<string, string>()
   const associationByEdgeKey = new Map<string, Association>()
   const associatedItemIds = new Set<string>()
@@ -162,10 +162,9 @@ export function toEditorGraph(params: { framework: Framework }): EditorGraph {
 
     if (a.associationType === 'isChildOf' || a.associationType === 'isPartOf') {
       parentByChild.set(fromId, toId)
+      // Only hierarchical ones: another association between the same two items must not replace isChildOf
+      associationByEdgeKey.set(`${toId}_${fromId}`, a)
     }
-    // Store association by edge key (source_target) for lookup when creating edges
-    associationByEdgeKey.set(`${toId}_${fromId}`, a) // For hierarchical: parent -> child
-    associationByEdgeKey.set(`${fromId}_${toId}`, a) // For non-hierarchical: from -> to
   }
 
   const itemIds = Array.from(framework.items.keys()).map((x) => x as unknown as string).sort((a, b) => a.localeCompare(b))
@@ -196,7 +195,7 @@ export function toEditorGraph(params: { framework: Framework }): EditorGraph {
       continue
     }
     const parentId = explicitParentId ?? fwId
-    const association = associationByEdgeKey.get(`${parentId}_${itemId}`) ?? associationByEdgeKey.get(`${itemId}_${parentId}`)
+    const association = associationByEdgeKey.get(`${parentId}_${itemId}`)
     const cfAssociation = association ? mapDomainAssociationToCfAssociation(framework, association) : undefined
     const md = (association?.metadata ?? {}) as Record<string, unknown>
     // Framework connections use the local-only __startsFrom type; item-to-item ones the real CASE type

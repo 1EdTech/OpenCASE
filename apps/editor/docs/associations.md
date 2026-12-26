@@ -13,7 +13,7 @@ How the editor and server handle a framework's associations: what gets imported,
 | **Owner** (source) | The framework whose associations an alignment framework holds. An alignment framework always belongs to exactly one owner. |
 | **External association** | An association from one of a framework's items to a node in a *different* framework. It can be stored inline or in an alignment framework. |
 | **Hosted** / **remote** | Whether the framework an association points into is on this OpenCASE server (hosted) or not (remote). This is about where the destination lives, not where the association is stored. |
-| **Self alignment** | An association between two items of the *same* framework that the author drew in the Tree View (not `isChildOf`). |
+| **Self alignment** | A non-hierarchical association between two items of the *same* framework (not `isChildOf` or `isPartOf`), such as `precedes` from one item to another. |
 | **Structure** | The `isChildOf` associations that make up a framework's tree. They are always inline and are never treated as alignments. |
 
 "Inline / alignment framework" describes **where an association is stored**. "Hosted / remote" describes **where its destination lives**. The two are independent: an inline association can point at a hosted or a remote framework.
@@ -121,6 +121,12 @@ The right-hand panel lists **Associated Frameworks**. Each entry is a target the
 
 The view also applies the edits made in this session (`applyInlineAlignmentEdits`), so it shows the associations as they'll be saved.
 
+### Self alignments
+
+`selfAlignmentsOf(framework)` picks the inline associations between two of the framework's own items, with the same rules (no `isChildOf`/`isPartOf`, no links to a CFDocument, no non-CASE targets). When there are any, the framework is listed as its own target, `<title> (this framework)`, and the associations are drawn between the left and right copies of its tree. The Tree View passes the editor's live items to both helpers, so an item added in this session counts as one of the framework's own.
+
+Inline associations are drawn in teal, associations in an alignment framework in purple.
+
 ### Hosted or remote
 
 The URI can't tell us: imported associations keep their source's URIs (e.g. `https://case.example.org/…`) even when the target framework has been imported here too. Instead the editor asks the server:
@@ -135,7 +141,7 @@ On opening, `handleDiscoverAlignedTargets` lists the alignment frameworks that i
 
 ## Authoring in the Tree View
 
-The author expands a target and drags an item from the left panel onto an item on the right. The association type defaults to `isRelatedTo`. The badge popover lets the author change the type (Exact Match Of, Is Related To, Is Peer Of, Precedes, Is Replaced By) or remove the association. `isChildOf` can't be authored here, so it never ends up in an alignment framework.
+The author expands a target and drags an item from the left panel onto an item on the right. The association type defaults to `isRelatedTo`. The badge popover lets the author change the type (Exact Match Of, Is Related To, Is Peer Of, Precedes, Replaced By) or remove the association. `isChildOf` can't be authored here, so it never ends up in an alignment framework.
 
 Where the new association goes:
 
@@ -143,13 +149,29 @@ Where the new association goes:
 |---|---|---|
 | Hosted framework | Inline | That target's alignment framework |
 | Remote | Inline | Inline |
-| This framework (self) | Alignment framework | Alignment framework |
+| This framework (self) | Inline | Alignment framework |
 
 **Inline** associations are kept in `editorReducer` as `InlineAlignmentEdits` (`added`, `removedIds`, `typeChanges`). They mark the framework dirty, are applied to it when it's saved, and are cleared after a successful save. Every edit is idempotent, so applying it to a framework that already has it changes nothing.
 
 **Alignment framework** associations are saved separately, with the target's own **Save** button in the Associated Frameworks list. `buildAlignmentFrameworkPackage` writes the alignment framework, owned by this framework. If the last association is removed, the alignment framework is deleted.
 
-Inline associations to hosted frameworks are read-only while the setting is `alignmentFramework`. That only happens between switching the setting and saving, after which they've moved.
+Inline associations to hosted frameworks are read-only while the setting is `alignmentFramework`. That only happens between switching the setting and saving, after which they've moved. Inline self alignments stay editable: saving never moves them.
+
+The same link (same items, type `isRelatedTo`) isn't added twice when it's dropped again.
+
+## Authoring in the item panel
+
+An item's properties panel has an **Associations** section (`ItemAssociationsSection`, from `itemAssociationsOf` in `src/domain/framework/itemAssociations.ts`):
+
+- **Outgoing:** the item's non-hierarchical associations, to an item of this framework, an item of another framework, or a non-CASE target (`targetType: "ext:…"`). The author can change their type or remove them. Associations to other frameworks are read-only while the setting is `alignmentFramework`, as in the Tree View.
+- **Incoming:** associations from other items of this framework to this one, read-only. They're edited on the item they start from, which is one click away.
+- **Add association:** a type from the CASE 1.1 vocabulary (without `isChildOf`/`isPartOf`) and a destination in this framework, in another framework, or a non-CASE target with an identifier, URI, optional title and a `targetType` that follows the CASE 1.1 pattern `ext:<name>`. An association that the item already has is refused.
+
+Everything is stored inline through the same `InlineAlignmentEdits` as the Tree View, so it's saved with the framework, as CASE 1.1 stores an association in the document of its origin. The section is read-only for a read-only framework.
+
+In a CASE 1.0 framework the form leaves out what only CASE 1.1 has: the type `isTranslationOf` and non-CASE targets (`targetType`). The other type names, `replacedBy` included, are the same in both versions.
+
+With the setting `alignmentFramework`, the section only shows what's stored in the framework itself, and the form only offers a non-CASE target (those are always inline). Associations to items on this server, this framework's own included, are added in the Tree View, which puts them in the alignment frameworks.
 
 ---
 
@@ -204,7 +226,8 @@ Associations interact with forking in four ways:
 | Import (inline setting, `ext:opencase`) | `apps/opencase/src/application/case/endpoints/ImportFramework.ts` |
 | Hosted lookup endpoint | `apps/opencase/src/application/case/endpoints/LookupItemDocuments.ts`, `CFItemsManagementController.lookupDocuments` |
 | Fork identifiers and data-change detection (server) | `apps/opencase/src/application/case/services/mirrorFork.ts`, `CreateFramework.ts` |
-| Inline external associations, hosted/remote grouping | `src/domain/framework/externalAlignments.ts` |
+| Inline external associations and self alignments, hosted/remote grouping | `src/domain/framework/externalAlignments.ts` |
+| An item's associations (item panel) | `src/domain/framework/itemAssociations.ts`, `src/ui/editor/components/ItemAssociationsSection.tsx` |
 | Alignment framework shape, ownership, merge, fork remap | `src/domain/framework/alignmentFrameworks.ts` |
 | Inline edits made in the Tree View | `src/domain/framework/inlineAlignmentEdits.ts`, `editorReducer` (`inlineAlignment/*`) |
 | Moving associations on save | `src/application/framework/services/AlignmentStorage.ts` |

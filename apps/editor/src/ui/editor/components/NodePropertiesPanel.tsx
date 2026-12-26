@@ -20,6 +20,7 @@ import { EDUCATION_LEVEL_OPTIONS } from '@/ui/editor/terminology/educationLevels
 import type { EducationLevelOption } from '@/ui/editor/terminology/educationLevels'
 import { getAppConfig } from '@/app/config'
 import SidebarSection from './SidebarSection'
+import ItemAssociationsSection, { type ItemAssociationsSupport } from './ItemAssociationsSection'
 
 /* ── Shared styling constants ── */
 const INPUT_CLS = 'w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-violet-700/40 focus-visible:outline-offset-2'
@@ -38,11 +39,13 @@ type Props = {
   ensureCfSubject?: (_title: string) => CFSubject | null
   cfConcepts?: CFConcept[]
   ensureCfConcept?: (_title: string) => CFConcept | null
+  /** Shows an item's associations and lets the author add, change and remove them. */
+  associations?: ItemAssociationsSupport
 }
 
 export default memo(function NodePropertiesPanel({
   node, onClose, onChangeNode, onViewCFPackage, availableLicenses,
-  cfItemTypes = [], ensureCfItemType, cfSubjects = [], ensureCfSubject, cfConcepts = [], ensureCfConcept,
+  cfItemTypes = [], ensureCfItemType, cfSubjects = [], ensureCfSubject, cfConcepts = [], ensureCfConcept, associations,
 }: Readonly<Props>) {
   const [copied, setCopied] = useState<null | 'code' | 'uri' | 'opencase'>(null)
   const [conceptInput, setConceptInput] = useState('')
@@ -380,6 +383,11 @@ export default memo(function NodePropertiesPanel({
                 </div>
               )}
             </SidebarSection>
+
+            {/* ── Item associations (items only) ── */}
+            {!isFramework && cfItem && associations ? (
+              <ItemAssociationsSection key={node.id} itemId={node.id} accentColor={accentColor} {...associations} />
+            ) : null}
 
             {/* ── Item lifecycle (items only) ── */}
             {!isFramework && cfItem ? (

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import EditorHeader from '@/ui/editor/components/EditorHeader'
 import NodePropertiesPanel from '@/ui/editor/components/NodePropertiesPanel'
 import AddItemDialog from '@/ui/editor/components/AddItemDialog'
@@ -6,6 +6,7 @@ import ConfirmActionDialog from '@/ui/editor/components/ConfirmActionDialog'
 import ConfirmLeaveDialog from '@/ui/editor/components/ConfirmLeaveDialog'
 import ViewCFPackageDialog from '@/ui/editor/components/ViewCFPackageDialog'
 import TreePanelView, { type CgeTargetSupport } from '@/ui/editor/treePanel/TreePanelView'
+import type { ItemAssociationsSupport } from '@/ui/editor/components/ItemAssociationsSection'
 import { useEditor } from '@/ui/editor/state/EditorContext'
 import type { CaseExtensions, CFDocument, CFItem, CFPackage } from '@/domain/case/types'
 import type { HomeFramework } from '@/ui/home/frameworkStore'
@@ -117,6 +118,12 @@ export default function FrameworkEditor({ onBack, onSaveToServer, onPlanAlignmen
   const pendingSaveRef = useRef<{ openCasePackage: ReturnType<typeof toOpenCaseFormat>; framework: Framework; plan?: AlignmentStoragePlan } | null>(null)
   // What the fork warning says about associations the save will move, if any.
   const [forkWarningMove, setForkWarningMove] = useState<string | null>(null)
+
+  // Memoized so the item panel (React.memo) doesn't re-render for it.
+  const itemAssociations = useMemo<ItemAssociationsSupport>(
+    () => ({ loadedFramework, availableFrameworks, serverFrameworks, onLoadTargetFramework, readOnly }),
+    [loadedFramework, availableFrameworks, serverFrameworks, onLoadTargetFramework, readOnly],
+  )
 
   // ── Refs for save/export (keeps callbacks stable, avoids re-renders) ──
   const graphRef = useRef({ nodes, edges, inlineAlignmentEdits })
@@ -283,6 +290,7 @@ export default function FrameworkEditor({ onBack, onSaveToServer, onPlanAlignmen
         ensureCfSubject={ensureCfSubject}
         cfConcepts={cfConcepts}
         ensureCfConcept={ensureCfConcept}
+        associations={itemAssociations}
       />
 
       <AddItemDialog
